@@ -9,7 +9,11 @@ import {
   HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,HeaderFitError,
   headerProfile,resolveHeader,assertNoHeaderCollision
 } from './header-profiles.mjs';
-export {HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,HeaderFitError,headerProfile,resolveHeader,assertNoHeaderCollision};
+import {compositionCatalog,composeBody} from './compositions.mjs';
+export {
+  HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,HeaderFitError,
+  headerProfile,resolveHeader,assertNoHeaderCollision,compositionCatalog,composeBody
+};
 
 const none={style:'solid',width:0,fill:'none'};
 const role=(font,pt,ink,bold=false)=>({font,pt,ink,bold});
@@ -55,7 +59,7 @@ export const directions={
       rules:[[30,80,1252,80,1.2,'#CBD5DF'],[30,80,102,80,2.2,blue],[30,684,1252,684,.75,'#D8E0E8']],
       areas:{visual:[30,92,690,586],argument:[742,92,510,586],body:[30,92,1222,586]}
     },
-    table:{header:'#F4F7FA',border:'open',rule:'#B8C8D8',accent:'#B84C08'},
+    table:{header:'#FFFFFF',border:'open',rule:'#004EA2',accent:'#B84C08'},
     chart:{grid:'#E4ECF3',axis:'#52677B',axisWidth:1.1,lineWidth:2.8}
   },
   editorial:{
@@ -74,7 +78,7 @@ export const directions={
       rules:[[30,80,1252,80,1.2,'#CBD5DF'],[30,80,102,80,2.2,blue],[346,96,346,672,1.1,'#D2DCE6'],[30,684,1252,684,.75,'#D8E0E8']],
       areas:{aside:[30,96,298,578],body:[364,96,888,578]}
     },
-    table:{header:'#F5F8FB',border:'three',rule:'#263C52',accent:'#B84C08'},
+    table:{header:'#FFFFFF',border:'three',rule:'#263C52',accent:'#B84C08'},
     chart:{grid:'#E6EDF4',style:'dotted',axis:'#54697C',axisWidth:1.1,lineWidth:2.6}
   },
   night:{
@@ -216,7 +220,7 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
   }
   // The frame carries recurring print features only. Page data stay native.
   function page({title,section,pageTitle,chapterLabel,titleKind='rubric',notice,header,headerVariant='auto',
-      overflowPolicy='fallback',tone,hasFooter=true,frame:change={},name='正文',extra={},logo=logoImage}){
+      overflowPolicy='fallback',composition=null,compositionOpts={},tone,hasFooter=true,frame:change={},name='正文',extra={},logo=logoImage}){
     const realTitle=pageTitle??title, realSection=chapterLabel??section;
     const activeHeader=header===null?null:(header??spec.header??null);
     let resolved=null, f=null;
@@ -263,7 +267,9 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
     const {layout,refs}=layouts.get(key),s=p.slides.add({layoutId:layout.id});
     for(const [k,slot] of refs)slots.fillLayoutSlot(s,slot,nonempty(fields[k],k));
     const areas=Object.fromEntries(Object.entries(f.areas??{}).map(([k,b])=>[k,box(b)]));
-    return {s,areas,body:areas.body,header:resolved};
+    const compose=(kind,opts={})=>composeBody(kind,areas.body,opts);
+    const skeleton=composition?compose(composition,compositionOpts):null;
+    return {s,areas,body:areas.body,header:resolved,compose,skeleton};
   }
   function table(s,b,weights,data,options={}){
     const area=box(b), cfg={rule:spec.rule,...spec.table,...options};
@@ -310,5 +316,6 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
     return {xAxis:axis(x,false),yAxis:axis(y,true),hasLegend:c.legend??false,chartFill:c.paper??spec.paper,
       plotAreaFill:c.plot??c.paper??spec.paper,chartLine:{...none},plotAreaLine:{...none}};
   }
-  return {spec,master,page,text,style,rule,table,axes,box};
+  const compose=(kind,bodyArea,opts={})=>composeBody(kind,box(bodyArea),opts);
+  return {spec,master,page,text,style,rule,table,axes,box,compose};
 }

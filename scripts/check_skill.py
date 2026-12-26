@@ -47,15 +47,17 @@ def check_docs():
                 check(anchor in [h.lower().replace(' ', '-') for h in headings],
                       f'{page.name} 章节链接失效 {link}')
     for name in [
-        'academic-layout.mjs', 'visual-design.mjs', 'header-profiles.mjs', 'header_profiles_py.py',
+        'academic-layout.mjs', 'visual-design.mjs', 'compositions.mjs', 'compositions_py.py',
+        'test_compositions.mjs', 'header-profiles.mjs', 'header_profiles_py.py',
         'test_header_adaptation.mjs', 'render_js_header_regression.py',
         'compare_evidence.py', 'test_compare_evidence.py', 'template.py',
-        'check_deck.py', 'defense-layout.mjs', 'example-decks.mjs',
-        'build_calibration_deck.py', 'calibration_assets.py', 'calibration_ppt_helpers.py',
+        'check_deck.py', 'audit_white_deck.py', 'defense-layout.mjs', 'example-decks.mjs',
+        'build_calibration_deck.py', 'calibration_slides_a.py', 'calibration_slides_b.py',
+        'calibration_assets.py', 'calibration_ppt_helpers.py', 'build_gallery_sheets.py',
         'preview.ps1', 'rehearse.py',
     ]:
         check((ROOT / 'scripts' / name).is_file(), f'缺少 {name}')
-    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'visual-directions', 'header-comparison', 'calibration-overview']:
+    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'white-compositions', 'same-content-compositions', 'header-comparison', 'calibration-overview']:
         with (ROOT / 'references/gallery' / (img + '.png')).open('rb') as file:
             check(file.read(8) == b'\x89PNG\r\n\x1a\n', f'图片格式异常 {img}')
     print('技能入口、脚本、本地链接及参考图检查通过')
@@ -135,7 +137,12 @@ def main():
     check(h_ref['id'] == 'heu-reference' and h_ref['variant'] == 'single' and h_ref['fit']['titleLines'] == 1, '默认页眉单行短题适配异常')
     h_fa = resolve_header('formal-academic', chapter_label='研究方法', page_title='移动压力场控制方程与积分口径')
     check(h_fa['id'] == 'formal-academic' and h_fa['variant'] == 'single' and h_fa['fit']['titleLines'] == 1, '正式左齐页眉单行短题适配异常')
-    print('Python 端示例用时、来源段、页眉接口与证据比较器检查通过（未自动运行 Node.js 脚本，视觉和科研内容另行核对）。')
+    from compositions_py import COMPOSITION_CATALOG, compose_body
+    check(len(COMPOSITION_CATALOG) == 9, '正文空间构图数量异常')
+    for ck in COMPOSITION_CATALOG:
+        cres = compose_body(ck, h_ref['body'])
+        check(cres['kind'] == ck and len(cres['zones']) >= 3, f'构图 {ck} 分区异常')
+    print('Python 端示例用时、来源段、页眉接口、九类白底构图与证据比较器检查通过（未自动运行 Node.js 脚本，视觉和科研内容另行核对）。')
 
 
 if __name__ == '__main__':

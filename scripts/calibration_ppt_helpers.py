@@ -5,7 +5,7 @@ from pathlib import Path
 from lxml import etree
 from pptx.chart.data import XyChartData
 from pptx.dml.color import RGBColor
-from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_MARKER_STYLE
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_MARKER_STYLE, XL_TICK_LABEL_POSITION
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
@@ -201,11 +201,11 @@ def add_table(slide, box, col_weights, rows_data, style='three', font='宋体', 
     for i, hw in enumerate(h_weights):
         tbl.rows[i].height = px(box[3] * hw / tot_h)
     presets = {
-        # Pure white-base academic tables: crisp header, thin rules, dark legible body text
+        # Pure white-base academic tables (#FFFFFF header & rows, zero colored fills; hierarchy via typography & rules)
         'three':  ('#FFFFFF', '#FFFFFF', '#FFFFFF', '#142536', '#162839', '#004EA2', '#142536', '#D5DFE8'),
-        'clean':  ('#F3F7FB', '#FFFFFF', '#FFFFFF', '#004EA2', '#1A2C3E', '#B84C08', '#004EA2', '#D2DCE6'),
-        'grid':   ('#F5F8FB', '#FFFFFF', '#FFFFFF', '#142536', '#1C2E40', '#B84C08', '#9FB3C7', '#D6E0EA'),
-        'tinted': ('#F3F7FB', '#FFFFFF', '#FFFFFF', '#004EA2', '#1A2C3E', '#B84C08', '#004EA2', '#D2DCE6'),
+        'clean':  ('#FFFFFF', '#FFFFFF', '#FFFFFF', '#004EA2', '#1A2C3E', '#B84C08', '#004EA2', '#D2DCE6'),
+        'grid':   ('#FFFFFF', '#FFFFFF', '#FFFFFF', '#142536', '#1C2E40', '#004EA2', '#9FB3C7', '#D6E0EA'),
+        'tinted': ('#FFFFFF', '#FFFFFF', '#FFFFFF', '#004EA2', '#1A2C3E', '#B84C08', '#004EA2', '#D2DCE6'),
     }
     hbg, rbg, sbg, hfg, rfg, acc, rule_c, inner_c = presets[style]
     for i, row in enumerate(rows_data):
@@ -364,7 +364,7 @@ def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, le
         for c in list(lay): lay.remove(c)
         ml = etree.SubElement(lay, C + 'manualLayout')
         etree.SubElement(ml, C + 'layoutTarget', val='inner')
-        for k, v in (('xMode', 'edge'), ('yMode', 'edge'), ('x', '0.16'), ('y', '0.32'), ('w', '0.80'), ('h', '0.46')):
+        for k, v in (('xMode', 'edge'), ('yMode', 'edge'), ('x', '0.16'), ('y', '0.29'), ('w', '0.80'), ('h', '0.41')):
             etree.SubElement(ml, C + k, val=v)
         ch.legend.font.size = Pt(8.5)
     for elem in (ch._chartSpace, ch.plots[0]._element.getparent()):
@@ -378,6 +378,7 @@ def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, le
 
     for ax, cfg in ((ch.category_axis, x_cfg), (ch.value_axis, y_cfg)):
         ax.minimum_scale, ax.maximum_scale, ax.major_unit = cfg['min'], cfg['max'], cfg['step']
+        ax.tick_label_position = XL_TICK_LABEL_POSITION.LOW
         ax.tick_labels.number_format = cfg.get('fmt', '0')
         ax.tick_labels.font.size = Pt(9.5); ax.tick_labels.font.name = 'Times New Roman'
         ax.tick_labels.font.color.rgb = rgb(tick_hex)
