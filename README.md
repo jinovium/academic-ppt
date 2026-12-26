@@ -12,13 +12,11 @@
 
 ## 同一内容下的页眉对照与多元正文校准
 
-![两张难页在学校模板参考式与正式学术左齐式页眉下的同内容对照，均为解析排版示例](references/gallery/header-comparison.png)
+![两张难页在学校模板参考式与正式学术左齐式页眉下的同内容对照，含解析计算、数值积分与合成趋势的排版示例](references/gallery/header-comparison.png)
 
-![整稿校准缩略图：保留原生首尾页，两套正式页眉搭配六类不同正文构图，均为解析排版示例](references/gallery/calibration-overview.png)
+![整稿校准缩略图：保留原生首尾页，两套正式页眉搭配六类不同正文构图，含解析计算、数值积分与合成趋势的排版示例](references/gallery/calibration-overview.png)
 
-![JS 生产接口长章名与 66 字长题名两阶段适配实渲回归，JS/Python 行为一致](references/gallery/header-stress-test.png)
-
-上述校准示例由唯一生成源 [build_calibration_deck.py](scripts/build_calibration_deck.py) 生成（绘图前自动检测跨平台中文字体与字形覆盖率），含原生图表工作簿、合成误差棒、OMML 公式与可编辑表格，并严格区分闭式解析计算、数值积分与合成趋势示例。
+上述校准示例由唯一生成源 [build_calibration_deck.py](scripts/build_calibration_deck.py) 生成（绘图前自动检测跨平台中文字体与字形覆盖率），正文采用“章节标签 + 简短单行页题 + 校标”并将共用条件与完整分析放在正文区域，含原生图表工作簿、合成误差棒、OMML 公式与可编辑表格，严格区分闭式解析计算、数值积分与合成趋势示例。
 
 ## 调用示例
 
@@ -28,6 +26,6 @@
 
 ## 保存与维护
 
-仓库根目录即技能目录。本机安装副本跟踪 main。另一台已获访问权的设备可将仓库克隆到用户的 `.codex/skills/academic-ppt` 空目录。用 Python 3.9 以上运行 `python -B -X utf8 scripts/check_skill.py`。渲染与实际内容另行核查。多版稿可用 [compare_evidence.py](scripts/compare_evidence.py) 辅助比较标记文字、结论型标题、图片、公式、表格、曲线、误差棒不确定性与内嵌数据。
+仓库根目录即技能目录。本机安装副本跟踪 main。另一台已获访问权的设备可将仓库克隆到用户的 `.codex/skills/academic-ppt` 空目录。用 Python 3.9 以上运行 `python -B -X utf8 scripts/check_skill.py`（检查文档、链接、资产哈希、既有示例及 Python 端页眉与误差棒回归；不自动运行 Node.js 脚本，视觉渲染与科研内容另行核查）。多版稿可用 [compare_evidence.py](scripts/compare_evidence.py) 辅助比较标记文字、结论型标题、图片、公式、表格、曲线、误差棒不确定性与内嵌数据。
 
 既有[开题](assets/开题答辩示例.pptx)、[答辩](assets/液面峰值的采样误差.pptx)、[会议](assets/会议短讲示例.pptx)和[现场观察](references/observations.md)供讲述结构参考。用户模板及参考图仅供个人使用。实际报告、研究数据和临时校准稿不进入仓库。

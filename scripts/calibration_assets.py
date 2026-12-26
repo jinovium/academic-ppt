@@ -24,7 +24,7 @@ CJK_FONT_CANDIDATES = [
 
 FIGURE_REQUIRED_CHARS = (
     '方案局部放大表面压力黑点虚框为区中心测点移动方向纵向坐标平板长横向宽时的峰线与积分域示意'
-    '差场核心削减翼部展宽补偿沿线剖析相对距离压力幅值减半两侧正负Δ−≤×·'
+    '差场核心削减翼部展宽补偿沿线剖析相对距离压力幅值减半两侧正负等值弯曲边界Δ−≤×·'
 )
 
 _FONT_REPORT = None
@@ -286,18 +286,21 @@ def render_dark_mechanism_figure(out_dir: Path) -> Path:
 
     fig = plt.figure(figsize=(5.9, 4.55), dpi=260, facecolor='#071B32')
     gs = fig.add_gridspec(2, 1, height_ratios=[1.12, 1.0], hspace=0.46, left=0.13, right=0.89, top=0.91, bottom=0.11)
-    # Top: exact analytic 2D difference field Delta p = p_A - p_B at t = 10 ms
+    # Top: exact analytic 2D difference field Delta p = p_A - p_B at t = 10 ms with exact Delta p = 0 contour
     ax1 = fig.add_subplot(gs[0])
     ax1.set_facecolor('#0B2440')
     xs = np.linspace(0, 600, 300); ys = np.linspace(-180, 180, 150)
     X, Y = np.meshgrid(xs, ys)
     Z = pressure_field(X, Y, 10.0, 'A') - pressure_field(X, Y, 10.0, 'B')
     im = ax1.imshow(Z, extent=[0, 600, -180, 180], origin='lower', cmap='coolwarm', vmin=-50, vmax=50, aspect='auto')
-    ax1.axhline(0, color='#12263A', lw=0.75, ls='--', alpha=0.8)
-    ax1.add_patch(Rectangle((252, -100), 96, 200, fill=False, ec='#00B4D8', lw=1.4, ls='--'))
-    ax1.text(200, 108, '正差核心区 |x−x_c| < 48.1 mm（p_A > p_B）', color='#EBF6FF', fontsize=7.6, fontweight='bold',
-             bbox=dict(boxstyle='round,pad=0.22', fc='#071B32', ec='#5CE1E6', lw=0.8, alpha=0.92))
-    ax1.set_title('t = 10 ms 解析压差场 Δp = p_A − p_B (kPa)：中心正差与两侧负差', color='#F0F6FC', fontsize=9.0, fontweight='bold', pad=6)
+    ax1.axhline(0, color='#12263A', lw=0.75, ls=':', alpha=0.75)
+    # Exact curved zero-contour: |x - x_c(y)| = 48.06756 mm where x_c(y) = 300 - y^2 / 200
+    ax1.contour(X, Y, Z, levels=[0.0], colors=['#00E5FF'], linewidths=1.5, linestyles='--')
+    ax1.annotate('Δp = 0 等值线\n正差区 |x−x_c(y)| < 48.1 mm',
+                 xy=(260, 118), xytext=(368, 92), color='#EBF6FF', fontsize=7.3, fontweight='bold',
+                 bbox=dict(boxstyle='round,pad=0.22', fc='#071B32', ec='#5CE1E6', lw=0.8, alpha=0.92),
+                 arrowprops=dict(arrowstyle='->', color='#00E5FF', lw=1.15))
+    ax1.set_title('t = 10 ms 解析压差场 Δp = p_A − p_B (kPa) 与真实 Δp = 0 弯曲边界', color='#F0F6FC', fontsize=8.8, fontweight='bold', pad=6)
     ax1.set_ylabel('y (mm)', color='#C8DDF0', fontsize=8); ax1.set_xlabel('x (mm)', color='#C8DDF0', fontsize=7.8, labelpad=2)
     ax1.tick_params(colors='#C8DDF0', labelsize=7.4)
     for sp in ax1.spines.values(): sp.set_edgecolor('#365573')

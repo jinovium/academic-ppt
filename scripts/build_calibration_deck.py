@@ -1,6 +1,7 @@
 """Single reproducible generator for the 10-slide header & multi-body calibration PPTX.
 Preserves authentic HEU bookends (Slides 1 & 10) via template.py restore.
-All numerical content is analytically constructed (demo only, visibly marked).
+Combines closed-form analytic pressure fields, 2D numerical force quadrature, and clearly
+labeled synthetic trends (demo only, visibly marked on every body slide).
 """
 import argparse
 import json
@@ -54,10 +55,10 @@ def move_slide_to_end(prs, slide_index):
 
 
 def build_results_slide(prs, profile_id, page_num, ds, fig_matrix):
-    """Hard Page 1 (Slides 2 & 3): Long two-line claim title + 6-panel matrix + 2 charts w/ errBars + table + analysis."""
+    """Hard Page 1 (Slides 2 & 3): Concise single-line claim title + condition bar + 6-panel matrix + 2 charts w/ errBars + table + analysis."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#FFFFFF')
-    title = '固定移速（c = 30 mm/ms）平板解析压力场在幅值减半与纵向半宽加倍条件下测点峰值与整板法向合力响应对比'
+    title = '峰值减半与半宽加倍下的测点与合力响应'
     hdr = h.resolve_header(profile_id, chapter_label='结果分析', page_title=title, tone='light', variant='auto')
     bx, by, bw, bh = h.draw_header(slide, hdr, '结果分析', title, title_kind='claim', notice=NOTICE, page_num=page_num)
 
@@ -121,7 +122,7 @@ def build_results_slide(prs, profile_id, page_num, ds, fig_matrix):
                   highlights=[('关联分析：', '#004EA2', True), ('仅低 0.07%', '#B84C08', True),
                               ('偏低 13.19%', '#B84C08', True), ('来源与限定：', '#98401D', True)])
     h.add_notes(slide,
-                [f'建议用时：50 秒。本页采用{hdr["name"]}（受控双行长标题变体），对比固定移速平板解析压力场在幅值减半、半宽加倍时的测点响应与整板数值积分合力。'],
+                [f'建议用时：50 秒。本页采用{hdr["name"]}（简短单行结论型页题 + 共用条件栏），对比固定移速平板解析压力场在幅值减半、半宽加倍时的测点响应与整板数值积分合力。'],
                 ['数据来源分三层：① 压力场与测点 M 为闭式解析计算；② 合力 F(t) 为 1 mm 复合梯形数值积分；③ 曲线误差棒为合成不确定度示例（用于检验 c:errBars）。排版示例，非科研结果。'])
     return slide
 
@@ -161,7 +162,7 @@ def build_method_slide(prs, profile_id, page_num, fig_geom):
     """Hard Page 2 (Slides 4 & 5): 3 native OMML equations + geometry diagram + parameter table + assumptions."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#FFFFFF')
-    title = '移动压力场控制方程、积分口径与边界假设'
+    title = '移动压力场控制方程与积分口径'
     hdr = h.resolve_header(profile_id, chapter_label='研究方法', page_title=title, tone='light', variant='auto')
     bx, by, bw, bh = h.draw_header(slide, hdr, '研究方法', title, title_kind='rubric', notice=NOTICE, page_num=page_num)
 
@@ -235,7 +236,7 @@ def build_literature_slide(prs, page_num):
     """Slide 6: heu-reference + warm academic literature comparison matrix & research gap (layout demo)."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#FAF7F0')
-    title = '移动载荷与冲击建模路线的四维对比（结构版式示意）'
+    title = '冲击载荷建模路线四维对比（版式示意）'
     hdr = h.resolve_header('heu-reference', chapter_label='研究综述', page_title=title, tone='light', variant='auto')
     bx, by, bw, bh = h.draw_header(slide, hdr, '研究综述', title, title_kind='rubric', notice=NOTICE + '（文献条目为结构示意）', page_num=page_num)
 
@@ -299,7 +300,7 @@ def build_dark_mechanism_slide(prs, page_num, ds, fig_dark):
     """Slide 7: formal-academic (tone='dark') + analytic A/B compensation figure + clearly labeled synthetic trend."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#071B32')
-    title = '移动压力场幅值—半宽补偿机理（解析场）与合成趋势暗场版式演示'
+    title = '幅值—半宽补偿机理与合成趋势（暗场）'
     hdr = h.resolve_header('formal-academic', chapter_label='机理分析', page_title=title, tone='dark', variant='auto')
     bx, by, bw, bh = h.draw_header(slide, hdr, '机理分析', title, title_kind='rubric', notice=NOTICE + '（右图为合成趋势）', page_num=page_num)
 
@@ -325,8 +326,8 @@ def build_dark_mechanism_slide(prs, page_num, ds, fig_dark):
     c_top = by + ch_h + 14
     c_h = (bh - ch_h - 24) / 2.0
     m1 = h.keep_units(
-        '左图严格按解析公式计算（t = 10 ms）：方案 A 与 B 在 |x − x_c| = 48.1 mm 处等压；'
-        '核心区 B 峰值比 A 低 50 kPa，而翼部（|x − x_c| > 48.1 mm）B 持续高于 A，整板积分合力由此接近（1.8198 vs 1.8211 kN）。'
+        '左图严格按解析公式计算（t = 10 ms）：Δp = 0 等值线沿抛物线峰线弯曲，满足 |x − x_c(y)| = 48.1 mm；'
+        '核心区 B 峰低 50 kPa，而两侧负差翼部 B 持续高于 A，整板积分合力由此接近（1.8198 vs 1.8211 kN）。'
     )
     m2 = h.keep_units(
         '本页严格区分两类材料：① 左图为闭式解析压差与剖面；② 右上曲线及误差棒为手工合成趋势，仅用于校准暗场图表配色与 c:errBars 校验。'
@@ -353,7 +354,7 @@ def build_validation_slide(prs, page_num, ds):
     """Slide 8: heu-reference (light) + local-dark sidebar + synthetic validation trend & cost matrix (layout demo)."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#FFFFFF')
-    title = '验证与误差页版式校准：合成衰减趋势、误差口径与代价矩阵示例'
+    title = '误差口径、合成趋势与代价矩阵（版式）'
     hdr = h.resolve_header('heu-reference', chapter_label='验证与误差', page_title=title, tone='light', variant='auto')
     bx, by, bw, bh = h.draw_header(slide, hdr, '验证与误差', title, title_kind='rubric', notice=NOTICE + '（全页数值为合成趋势）', page_num=page_num)
 
@@ -423,7 +424,7 @@ def build_roadmap_slide(prs, page_num):
     """Slide 9: formal-academic (light) + upper 4-column contribution matrix + lower 4-stage roadmap & milestone table."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#FFFFFF')
-    title = '核心创新贡献对应关系与后续试验验证技术路线'
+    title = '核心工作对应关系与阶段计划'
     hdr = h.resolve_header('formal-academic', chapter_label='总结与计划', page_title=title, tone='light', variant='auto')
     bx, by, bw, bh = h.draw_header(slide, hdr, '总结与计划', title, title_kind='rubric', notice=NOTICE, page_num=page_num)
 
@@ -435,7 +436,7 @@ def build_roadmap_slide(prs, page_num):
         ['校准问题与展示目标', '本仓库实现与版式设计', '对应页面与可复核证据', '数据属性与明确局限'],
         ['单点测压峰值不能独立反映整板法向冲击合力', '构建平板解析压力场 + 1 mm 复合梯形积分联合演示', '第 2–5、7 页左：t = 10 ms 峰减半而合力差 −0.07%', '闭式解析与数值积分，不含真实流固耦合或空化'],
         ['验证页与暗场页需严格区分解析值与合成趋势', '暗场左图用真实 A/B 解析差场，右图及第 8 页标明合成', '第 7 页右与第 8 页合成趋势图、误差口径与矩阵表', '未执行真实核算法求解，不构成精度或工程推荐'],
-        ['长章名/长题名溢出与跨版不确定度漏检风险', 'JS/Python 双路径两阶段行高适配 + 误差棒与结论标题校验', 'compare_evidence.py 与 JS/Python 边界回归渲染', '自动核对不替代人工复核原始来源与实际投影观感'],
+        ['页眉层级统一与跨版证据语义防漏检', '简短单行页题配条件栏分工 + 误差棒与结论标题自动核对', '第 2–5 页同内容对照与 compare_evidence.py 回归', '自动核对不替代人工复核原始来源与实际投影观感'],
     ]
     h.add_table(slide, [bx, by + 26, bw, up_h - 26], [1.55, 1.75, 1.75, 1.75], c_rows,
                 style='three', font='微软雅黑', pt=10.6, head_pt=11,
@@ -475,7 +476,7 @@ def build_roadmap_slide(prs, page_num):
     m_rows = [
         ['阶段', '前置依赖', '阶段交付成果', '可检验判据 / 通过条件', '当前状态'],
         ['阶段一', '问题定义与几何口径冻结', '闭式压力场与合力积分脚本', '积分误差 < 0.05%，单位量纲闭环', '解析演示已完成'],
-        ['阶段二', '阶段一基准与规范冻结', '两套页眉双路径适配与合成版式示例', '长章名/长题名零静默溢出、误差棒回归全过', '版式校准已完成'],
+        ['阶段二', '阶段一基准与规范冻结', '两套正式页眉、六类正文版式与误差棒校验', '短页题层级清晰、首尾 0 误差、误差棒回归全过', '版式校准已完成'],
         ['阶段三', '接入真实课题求解器与试验', '多工况数值计算与试验同步对照集', '自由面形态、测点压力与合力偏差可独立复核', '待真实数据接入'],
         ['阶段四', '阶段三独立试验校核完成', '完整不确定度预算与局限清单', '失败工况、敏感性与适用域完整入档', '计划中'],
     ]
