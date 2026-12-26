@@ -1,6 +1,8 @@
 {
   "canvas": { "width": 1280, "height": 720 },
   "defaultProfile": "heu-reference",
+  "defaultPaper": "#FFFFFF",
+  "defaultTone": "light",
   "logoAsset": {
     "file": "heu-logo.png",
     "provenance": "extracted-from-bookends",

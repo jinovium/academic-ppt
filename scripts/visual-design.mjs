@@ -16,8 +16,9 @@ const role=(font,pt,ink,bold=false)=>({font,pt,ink,bold});
 const slot=(box,role,align='left',opts={})=>({box,role,align,...opts});
 const blue=HEU.palette.primary;
 
-// Examples of complete, deliberately different systems. Frames are replaceable
-// per page. No content type is tied to any look or to a position in the deck.
+// Default academic body directions share pure #FFFFFF paper and vary typography,
+// reading order, alignment, table rules and chart styling. Legacy dark/warm aliases
+// ('night', 'feature') remain opt-in only for reproducing older manuscripts.
 export const directions={
   journal:{
     name:'期刊图版',paper:'#FFFFFF',rule:'#8999A8',accent:blue,
@@ -37,6 +38,44 @@ export const directions={
     },
     table:{header:'#FFFFFF',border:'three',rule:'#142536',accent:blue},
     chart:{grid:null,axis:'#374B61',axisWidth:1.3,lineWidth:2.6}
+  },
+  analytic:{
+    name:'分析图解',paper:'#FFFFFF',rule:'#CBD6E2',accent:blue,
+    roles:{
+      title:role('微软雅黑',22,'#12202E',true),section:role('微软雅黑',13,blue,true),
+      prose:role('微软雅黑',15.5,'#1C2E40'),label:role('微软雅黑',15,blue,true),
+      caption:role('等线',14.5,'#2C4054'),number:role('Bahnschrift',15,'#142536'),
+      tag:role('等线',12.5,'#55687A'),folio:role('Bahnschrift',14.5,blue,true),
+      head:role('微软雅黑',14,blue,true),cell:role('等线',14.5,'#1C2E40'),
+      formula:role('Cambria Math',18.5,'#12202E'),tick:role('Bahnschrift',13,'#2C4054')
+    },
+    frame:{
+      title:slot([30,35,1004,39],'title'),section:slot([41,12,620,22],'section'),
+      notice:slot([30,687,560,26],'tag'),page:slot([1180,687,72,26],'folio','right'),
+      rules:[[30,80,1252,80,1.2,'#CBD5DF'],[30,80,102,80,2.2,blue],[30,684,1252,684,.75,'#D8E0E8']],
+      areas:{visual:[30,92,690,586],argument:[742,92,510,586],body:[30,92,1222,586]}
+    },
+    table:{header:'#F4F7FA',border:'open',rule:'#B8C8D8',accent:'#B84C08'},
+    chart:{grid:'#E4ECF3',axis:'#52677B',axisWidth:1.1,lineWidth:2.8}
+  },
+  editorial:{
+    name:'专题要点',paper:'#FFFFFF',rule:'#C8D4E0',accent:'#B84C08',
+    roles:{
+      title:role('微软雅黑',22,'#12202E',true),section:role('微软雅黑',13,blue,true),
+      prose:role('等线',15.5,'#1E2F40'),label:role('微软雅黑',15,blue,true),
+      caption:role('等线',14.5,'#32465A'),number:role('Georgia',15,'#162A3E'),
+      tag:role('等线',12.5,'#55687A'),folio:role('Georgia',14.5,blue,true),
+      head:role('微软雅黑',14,'#162A3E',true),cell:role('等线',14.5,'#1E2F40'),
+      formula:role('Cambria Math',18.5,'#153352'),tick:role('Georgia',13,'#32465A')
+    },
+    frame:{
+      title:slot([30,35,1004,39],'title'),section:slot([41,12,620,22],'section'),
+      notice:slot([30,687,560,26],'tag'),page:slot([1180,687,72,26],'folio','right'),
+      rules:[[30,80,1252,80,1.2,'#CBD5DF'],[30,80,102,80,2.2,blue],[346,96,346,672,1.1,'#D2DCE6'],[30,684,1252,684,.75,'#D8E0E8']],
+      areas:{aside:[30,96,298,578],body:[364,96,888,578]}
+    },
+    table:{header:'#F5F8FB',border:'three',rule:'#263C52',accent:'#B84C08'},
+    chart:{grid:'#E6EDF4',style:'dotted',axis:'#54697C',axisWidth:1.1,lineWidth:2.6}
   },
   night:{
     name:'暗场图解',paper:'#071B32',rule:'#365169',accent:'#8FDDF6',
@@ -88,7 +127,9 @@ function merge(a={},b={}){
   }
   return out;
 }
-// Decoupled body designs derived from the three reference art directions.
+// Default pure-white body directions (legacy 'night'/'feature' remain explicit opt-in only).
+export const DEFAULT_PAPER='#FFFFFF';
+export const defaultDirections=['journal','analytic','editorial'];
 export const bodyDesigns=Object.fromEntries(Object.entries(directions).map(([k,v])=>[
   k,{name:v.name,paper:v.paper,rule:v.rule,accent:v.accent,tone:k==='night'?'dark':'light',
      roles:v.roles,table:v.table,chart:v.chart}

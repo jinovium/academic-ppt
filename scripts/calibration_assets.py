@@ -277,54 +277,58 @@ def render_geometry_figure(out_dir: Path) -> Path:
     return path
 
 
-def render_dark_mechanism_figure(out_dir: Path) -> Path:
-    """Dark-navy (#071B32) analytic comparison of Case A vs Case B at t = 10 ms (peak deficit vs wing compensation)."""
-    path = out_dir / 'fig_dark_mechanism.png'
+def render_mechanism_figure(out_dir: Path) -> Path:
+    """Pure-white (#FFFFFF) analytic comparison of Case A vs Case B at t = 10 ms with curved Delta p = 0 contour."""
+    path = out_dir / 'fig_mechanism_white.png'
     u = np.linspace(-180, 180, 400)
     pA_1d = 100.0 * np.exp(-(u / 50.0) ** 2)
     pB_1d = 50.0 * np.exp(-(u / 100.0) ** 2)
 
-    fig = plt.figure(figsize=(5.9, 4.55), dpi=260, facecolor='#071B32')
+    fig = plt.figure(figsize=(5.9, 4.55), dpi=260, facecolor='#FFFFFF')
     gs = fig.add_gridspec(2, 1, height_ratios=[1.12, 1.0], hspace=0.46, left=0.13, right=0.89, top=0.91, bottom=0.11)
-    # Top: exact analytic 2D difference field Delta p = p_A - p_B at t = 10 ms with exact Delta p = 0 contour
+    # Top: exact analytic 2D difference field Delta p = p_A - p_B at t = 10 ms with exact curved Delta p = 0 contour
     ax1 = fig.add_subplot(gs[0])
-    ax1.set_facecolor('#0B2440')
+    ax1.set_facecolor('#FFFFFF')
     xs = np.linspace(0, 600, 300); ys = np.linspace(-180, 180, 150)
     X, Y = np.meshgrid(xs, ys)
     Z = pressure_field(X, Y, 10.0, 'A') - pressure_field(X, Y, 10.0, 'B')
     im = ax1.imshow(Z, extent=[0, 600, -180, 180], origin='lower', cmap='coolwarm', vmin=-50, vmax=50, aspect='auto')
-    ax1.axhline(0, color='#12263A', lw=0.75, ls=':', alpha=0.75)
+    ax1.axhline(0, color='#334155', lw=0.7, ls=':', alpha=0.75)
     # Exact curved zero-contour: |x - x_c(y)| = 48.06756 mm where x_c(y) = 300 - y^2 / 200
-    ax1.contour(X, Y, Z, levels=[0.0], colors=['#00E5FF'], linewidths=1.5, linestyles='--')
+    ax1.contour(X, Y, Z, levels=[0.0], colors=['#0F2942'], linewidths=1.5, linestyles='--')
     ax1.annotate('Δp = 0 等值线\n正差区 |x−x_c(y)| < 48.1 mm',
-                 xy=(260, 118), xytext=(368, 92), color='#EBF6FF', fontsize=7.3, fontweight='bold',
-                 bbox=dict(boxstyle='round,pad=0.22', fc='#071B32', ec='#5CE1E6', lw=0.8, alpha=0.92),
-                 arrowprops=dict(arrowstyle='->', color='#00E5FF', lw=1.15))
-    ax1.set_title('t = 10 ms 解析压差场 Δp = p_A − p_B (kPa) 与真实 Δp = 0 弯曲边界', color='#F0F6FC', fontsize=8.8, fontweight='bold', pad=6)
-    ax1.set_ylabel('y (mm)', color='#C8DDF0', fontsize=8); ax1.set_xlabel('x (mm)', color='#C8DDF0', fontsize=7.8, labelpad=2)
-    ax1.tick_params(colors='#C8DDF0', labelsize=7.4)
-    for sp in ax1.spines.values(): sp.set_edgecolor('#365573')
+                 xy=(260, 118), xytext=(366, 90), color='#122436', fontsize=7.3, fontweight='bold',
+                 bbox=dict(boxstyle='round,pad=0.22', fc='#FFFFFF', ec='#004EA2', lw=0.9, alpha=0.95),
+                 arrowprops=dict(arrowstyle='->', color='#0F2942', lw=1.2))
+    ax1.set_title('t = 10 ms 解析压差场 Δp = p_A − p_B (kPa) 与真实 Δp = 0 弯曲边界', color='#12202E', fontsize=8.8, fontweight='bold', pad=6)
+    ax1.set_ylabel('y (mm)', color='#25384B', fontsize=8); ax1.set_xlabel('x (mm)', color='#25384B', fontsize=7.8, labelpad=2)
+    ax1.tick_params(colors='#25384B', labelsize=7.4)
+    for sp in ax1.spines.values(): sp.set_edgecolor('#8A9BAA'); sp.set_linewidth(0.8)
     cb = fig.colorbar(im, ax=ax1, pad=0.025, fraction=0.045)
-    cb.ax.tick_params(colors='#C8DDF0', labelsize=7); cb.set_label('Δp (kPa)', color='#C8DDF0', fontsize=7.5, labelpad=4)
+    cb.ax.tick_params(colors='#25384B', labelsize=7); cb.set_label('Δp (kPa)', color='#25384B', fontsize=7.5, labelpad=4)
 
-    # Bottom: exact analytic 1D centerline profiles along y = 0 at t = 10 ms
+    # Bottom: exact analytic 1D centerline profiles along y = 0 at t = 10 ms (matching Case A/B colors)
     ax2 = fig.add_subplot(gs[1])
-    ax2.set_facecolor('#0B2440')
-    ax2.plot(u, pA_1d, color='#F3F8FD', lw=2.0, label='方案 A：P = 100 kPa, a = 50 mm')
-    ax2.plot(u, pB_1d, color='#5CE1E6', lw=2.0, ls='--', label='方案 B：P = 50 kPa, a = 100 mm')
-    ax2.fill_between(u, pB_1d, pA_1d, where=(pA_1d >= pB_1d), color='#FF9F43', alpha=0.28, label='中心峰值差（p_A > p_B）')
-    ax2.fill_between(u, pA_1d, pB_1d, where=(pB_1d > pA_1d), color='#5CE1E6', alpha=0.26, label='两侧展宽补偿（p_B > p_A）')
-    ax2.annotate('峰顶降幅 −50 kPa\n(|x−x_c| < 48.1 mm)', xy=(0, 75), xytext=(-165, 74),
-                 color='#FFD2A0', fontsize=7.3, fontweight='bold',
-                 bbox=dict(boxstyle='round,pad=0.2', fc='#0B2440', ec='#FF9F43', lw=0.7, alpha=0.9),
-                 arrowprops=dict(arrowstyle='->', color='#FFD2A0', lw=1.0))
-    ax2.set_title('沿中心线 y = 0 解析剖面：P·a 恒定下的峰值降幅与翼部展宽补偿', color='#F0F6FC', fontsize=8.8, fontweight='bold', pad=4)
-    ax2.set_xlabel('相对峰线距离 x − x_c (mm)', color='#C8DDF0', fontsize=8)
-    ax2.set_ylabel('压力 p (kPa)', color='#C8DDF0', fontsize=8)
+    ax2.set_facecolor('#FFFFFF')
+    ax2.plot(u, pA_1d, color='#004EA2', lw=2.1, label='方案 A：P = 100 kPa, a = 50 mm')
+    ax2.plot(u, pB_1d, color='#008B9C', lw=2.1, ls='--', label='方案 B：P = 50 kPa, a = 100 mm')
+    ax2.fill_between(u, pB_1d, pA_1d, where=(pA_1d >= pB_1d), color='#D97706', alpha=0.18, label='中心峰值差（p_A > p_B）')
+    ax2.fill_between(u, pA_1d, pB_1d, where=(pB_1d > pA_1d), color='#008B9C', alpha=0.18, label='两侧展宽补偿（p_B > p_A）')
+    ax2.annotate('峰顶降幅 −50 kPa\n(|x−x_c| < 48.1 mm)', xy=(0, 75), xytext=(-166, 73),
+                 color='#9A3E0A', fontsize=7.3, fontweight='bold',
+                 bbox=dict(boxstyle='round,pad=0.2', fc='#FFFFFF', ec='#D97706', lw=0.8, alpha=0.95),
+                 arrowprops=dict(arrowstyle='->', color='#B84C08', lw=1.0))
+    ax2.set_title('沿中心线 y = 0 解析剖面：P·a 恒定下的峰值降幅与翼部展宽补偿', color='#12202E', fontsize=8.8, fontweight='bold', pad=4)
+    ax2.set_xlabel('相对峰线距离 x − x_c (mm)', color='#25384B', fontsize=8)
+    ax2.set_ylabel('压力 p (kPa)', color='#25384B', fontsize=8)
     ax2.set_xlim(-175, 175); ax2.set_ylim(0, 114)
-    ax2.grid(color='#23425E', lw=0.6, alpha=0.8)
-    ax2.tick_params(colors='#C8DDF0', labelsize=7.5)
-    for sp in ax2.spines.values(): sp.set_edgecolor('#365573')
-    ax2.legend(loc='upper right', fontsize=6.6, facecolor='#0E2D4C', edgecolor='#365573', labelcolor='#EBF4FC')
-    _save_checked(fig, path, dpi=260, facecolor='#071B32')
+    ax2.grid(color='#E3EBF2', lw=0.7)
+    ax2.tick_params(colors='#25384B', labelsize=7.5)
+    for sp in ax2.spines.values(): sp.set_edgecolor('#8A9BAA'); sp.set_linewidth(0.8)
+    ax2.legend(loc='upper right', fontsize=6.6, facecolor='#FFFFFF', edgecolor='#C8D5E2', labelcolor='#1A2B3C')
+    _save_checked(fig, path, dpi=260, facecolor='#FFFFFF')
     return path
+
+
+# Keep legacy alias for backwards compatibility
+render_dark_mechanism_figure = render_mechanism_figure

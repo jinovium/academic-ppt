@@ -201,10 +201,11 @@ def add_table(slide, box, col_weights, rows_data, style='three', font='宋体', 
     for i, hw in enumerate(h_weights):
         tbl.rows[i].height = px(box[3] * hw / tot_h)
     presets = {
-        'three':  ('#FFFFFF', '#FFFFFF', '#F6F9FC', '#142536', '#162839', '#004EA2', '#142536', '#D5DFE8'),
-        'tinted': ('#004EA2', '#FFFFFF', '#F2F7FC', '#FFFFFF', '#1A2C3E', '#B84C08', '#7CABC9', '#CBDCEB'),
-        'warm':   ('#EFE5D3', '#FCF9F2', '#F5EFE2', '#183450', '#24303B', '#98401D', '#B6A280', '#DFD4C0'),
-        'dark':   ('#123659', '#0A223B', '#0E2D4C', '#D4EAFF', '#EBF4FC', '#8FDDF6', '#33597D', '#214262'),
+        # Pure white-base academic tables: crisp header, thin rules, dark legible body text
+        'three':  ('#FFFFFF', '#FFFFFF', '#FFFFFF', '#142536', '#162839', '#004EA2', '#142536', '#D5DFE8'),
+        'clean':  ('#F3F7FB', '#FFFFFF', '#FFFFFF', '#004EA2', '#1A2C3E', '#B84C08', '#004EA2', '#D2DCE6'),
+        'grid':   ('#F5F8FB', '#FFFFFF', '#FFFFFF', '#142536', '#1C2E40', '#B84C08', '#9FB3C7', '#D6E0EA'),
+        'tinted': ('#F3F7FB', '#FFFFFF', '#FFFFFF', '#004EA2', '#1A2C3E', '#B84C08', '#004EA2', '#D2DCE6'),
     }
     hbg, rbg, sbg, hfg, rfg, acc, rule_c, inner_c = presets[style]
     for i, row in enumerate(rows_data):
@@ -215,13 +216,13 @@ def add_table(slide, box, col_weights, rows_data, style='three', font='宋体', 
             cell.margin_top, cell.margin_bottom = px(2), px(2)
             cell.fill.solid()
             cell.fill.fore_color.rgb = rgb(hbg if i == 0 else (sbg if i % 2 == 0 else rbg))
-            if style == 'three':
+            if style in ('three', 'clean', 'tinted'):
                 _set_cell_border(cell, 'L', None); _set_cell_border(cell, 'R', None)
-                _set_cell_border(cell, 'T', rule_c if i == 0 else None, 1.4)
-                _set_cell_border(cell, 'B', rule_c if i in (0, n - 1) else inner_c, 1.4 if i == n - 1 else (0.95 if i == 0 else 0.45))
+                _set_cell_border(cell, 'T', rule_c if i == 0 else None, 1.35)
+                _set_cell_border(cell, 'B', rule_c if i in (0, n - 1) else inner_c, 1.35 if i == n - 1 else (0.95 if i == 0 else 0.5))
             else:
                 for side in ('L', 'R', 'T', 'B'):
-                    _set_cell_border(cell, side, inner_c if side in ('L', 'R') else rule_c, 0.5 if side in ('L', 'R') else 0.75)
+                    _set_cell_border(cell, side, inner_c if side in ('L', 'R') else (rule_c if i == 0 else inner_c), 0.55 if side in ('L', 'R') else 0.8)
             p = cell.text_frame.paragraphs[0]
             p.alignment = ALIGN_MAP[(align_cols[j] if align_cols else ('center' if i == 0 else 'center'))]
             r = p.add_run()
@@ -231,12 +232,20 @@ def add_table(slide, box, col_weights, rows_data, style='three', font='宋体', 
             r.font.bold = (i == 0) or is_hi
             r.font.color.rgb = rgb(hfg if i == 0 else (acc if is_hi else rfg))
             _set_ea_font(r, '微软雅黑' if i == 0 else font, latin)
-    if style == 'three':
-        x, y, w, h_box = box
-        hdr_h = h_box * h_weights[0] / tot_h
-        add_rule(slide, x, y, x + w, y, 1.5, rule_c, name='三线表/顶线')
-        add_rule(slide, x, y + hdr_h, x + w, y + hdr_h, 0.9, rule_c, name='三线表/栏目线')
-        add_rule(slide, x, y + h_box, x + w, y + h_box, 1.5, rule_c, name='三线表/底线')
+    x, y, w, h_box = box
+    hdr_h = h_box * h_weights[0] / tot_h
+    if style in ('three', 'clean', 'tinted'):
+        add_rule(slide, x, y, x + w, y, 1.45, rule_c, name='表格/顶线')
+        add_rule(slide, x, y + hdr_h, x + w, y + hdr_h, 0.9, rule_c, name='表格/栏目线')
+        add_rule(slide, x, y + h_box, x + w, y + h_box, 1.45, rule_c, name='表格/底线')
+    else:
+        add_rule(slide, x, y, x + w, y, 1.3, '#004EA2', name='表格/顶线')
+        cy = y + hdr_h
+        add_rule(slide, x, cy, x + w, cy, 0.95, '#7A96B2', name='表格/栏目线')
+        for hw in h_weights[1:-1]:
+            cy += h_box * hw / tot_h
+            add_rule(slide, x, cy, x + w, cy, 0.55, '#D4DEE8', name='表格/行线')
+        add_rule(slide, x, y + h_box, x + w, y + h_box, 1.3, '#004EA2', name='表格/底线')
     return sh
 
 
