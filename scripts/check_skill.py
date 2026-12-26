@@ -1,6 +1,7 @@
 """Read-only smoke checks for the installed skill and its bundled examples."""
 import argparse
 import hashlib
+import json
 from template import BRAND, PAIR, inspect as inspect_template
 from check_deck import inspect as inspect_deck
 import posixpath
@@ -45,9 +46,15 @@ def check_docs():
                 headings = re.findall(r'^#{1,6} (.+)$',item.read_text('utf-8-sig'),re.M)
                 check(anchor in [h.lower().replace(' ', '-') for h in headings],
                       f'{page.name} 章节链接失效 {link}')
-    for name in ['academic-layout.mjs', 'visual-design.mjs', 'compare_evidence.py', 'template.py', 'check_deck.py', 'defense-layout.mjs', 'example-decks.mjs', 'preview.ps1', 'rehearse.py']:
+    for name in [
+        'academic-layout.mjs', 'visual-design.mjs', 'header-profiles.mjs',
+        'compare_evidence.py', 'test_compare_evidence.py', 'template.py',
+        'check_deck.py', 'defense-layout.mjs', 'example-decks.mjs',
+        'build_calibration_deck.py', 'calibration_assets.py', 'calibration_ppt_helpers.py',
+        'preview.ps1', 'rehearse.py',
+    ]:
         check((ROOT / 'scripts' / name).is_file(), f'缺少 {name}')
-    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'visual-directions']:
+    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'visual-directions', 'header-comparison', 'calibration-overview']:
         with (ROOT / 'references/gallery' / (img + '.png')).open('rb') as file:
             check(file.read(8) == b'\x89PNG\r\n\x1a\n', f'图片格式异常 {img}')
     print('技能入口、脚本、本地链接及参考图检查通过')
@@ -55,9 +62,12 @@ def check_docs():
 
 def check_brand():
     files = [(PAIR, BRAND['templateSha256']),
-             (ROOT / 'assets' / BRAND['reference'], BRAND['referenceSha256'])]
+             (ROOT / 'assets' / BRAND['reference'], BRAND['referenceSha256']),
+             (ROOT / 'assets' / BRAND['logo'], BRAND['logoSha256'])]
     for path, expected in files:
         check(hashlib.sha256(path.read_bytes()).hexdigest() == expected, f'请核对资产版本 {path.name}')
+    hp = json.loads((ROOT / 'assets' / BRAND['headerProfiles']).read_text('utf-8'))
+    check({'heu-reference', 'formal-academic'}.issubset(hp.get('profiles', {})), '正式页眉配置缺失')
     report = inspect_template(PAIR)
     check(report['pages'] == 2 and report['canvasEmu'] == BRAND['canvasEmu'], '首尾页或画幅异常')
     cover,closing = [p['objects'] for p in report['endpoints']]
@@ -115,7 +125,10 @@ def main():
                '--main-end', str(end), '--minutes', str(minutes), '--evidence', *map(str, evidence)]
         result = subprocess.run(cmd, encoding='utf-8', capture_output=True)
         check(result.returncode == 0, result.stdout + result.stderr)
-    print('示例用时和来源段检查通过。视觉和科研内容另行核对。')
+    reg = subprocess.run([sys.executable, '-X', 'utf8', str(ROOT / 'scripts/test_compare_evidence.py')],
+                         encoding='utf-8', capture_output=True)
+    check(reg.returncode == 0, reg.stdout + reg.stderr)
+    print('示例用时、来源段与证据比较器回归检查通过。视觉和科研内容另行核对。')
 
 
 if __name__ == '__main__':

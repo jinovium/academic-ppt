@@ -63,6 +63,14 @@
     ]
   },
   "closingFields": {},
+  "logo": "heu-logo.png",
+  "logoSource": "extracted from assets/heu-bookends.pptx (ppt/media/image2.png)",
+  "logoSizePx": [
+    1017,
+    270
+  ],
+  "logoSha256": "c3cc1671c19edb0844515658f16e570862be83cf57bd1694ce5e5abe5b2a5154",
+  "headerProfiles": "header-profiles.json",
   "reference": "approved-result.png",
   "referenceSha256": "86dbdf79c8a86a4efbdfe7f265c07d53a67ee0686be5ef0aad5447592e5041ab"
 }

@@ -61,6 +61,55 @@ def workbook(data):
         return tuple(result)
 
 
+def canonical_num(value):
+    if value is None:
+        return None
+    s = plain(str(value))
+    try:
+        return float(s)
+    except ValueError:
+        return s
+
+
+def error_cache(node):
+    if node is None:
+        return ()
+    pts = tuple((v.get('idx'), canonical_num(v.findtext(C+'v'))) for v in node.iter(C+'pt'))
+    literals = tuple(canonical_num(v.text) for v in node.findall(C+'v'))
+    return pts, literals
+
+
+def err_bars(ser):
+    """Compare uncertainty semantics (type, direction, sides, values); ignore visual styling."""
+    bars = []
+    for eb in ser.findall(C+'errBars'):
+        d_el, t_el, v_el = eb.find(C+'errDir'), eb.find(C+'errBarType'), eb.find(C+'errValType')
+        err_dir = d_el.get('val') if d_el is not None and d_el.get('val') else 'y'
+        bar_type = t_el.get('val') if t_el is not None and t_el.get('val') else 'both'
+        val_type = v_el.get('val') if v_el is not None and v_el.get('val') else 'fixedVal'
+        val_el = eb.find(C+'val')
+        val = canonical_num(val_el.get('val')) if val_el is not None else (1.0 if val_type == 'stdDev' else None)
+        plus = error_cache(eb.find(C+'plus')) if val_type == 'cust' and bar_type in ('both', 'plus') else ()
+        minus = error_cache(eb.find(C+'minus')) if val_type == 'cust' and bar_type in ('both', 'minus') else ()
+        if val_type == 'cust':
+            if bar_type in ('both', 'plus') and (not plus or (not plus[0] and not plus[1])):
+                raise ValueError('自定义正侧误差棒缺少缓存数据，请对照源文件另查')
+            if bar_type in ('both', 'minus') and (not minus or (not minus[0] and not minus[1])):
+                raise ValueError('自定义负侧误差棒缺少缓存数据，请对照源文件另查')
+        elif val_type in ('fixedVal', 'percentage') and val is None:
+            raise ValueError('误差棒缺少数值参数，请对照源文件另查')
+        bars.append((err_dir, bar_type, val_type, val, plus, minus))
+    return tuple(sorted(bars, key=repr))
+
+
+def iter_without_errbars(node):
+    for child in node:
+        if child.tag == C+'errBars':
+            continue
+        yield child
+        yield from iter_without_errbars(child)
+
+
 def series(ser):
     keys = ('tx', 'cat', 'val', 'xVal', 'yVal', 'bubbleSize')
     data = []
@@ -72,10 +121,10 @@ def series(ser):
         if not pts and not literals:
             raise ValueError('发现空序列或无缓存引用，请对照源文件另查')
         data.append((local(src), pts, literals))
-    # Width and grid styling may vary. Series encodings must still identify the same thing.
-    codes = tuple((local(x), x.get('val')) for x in ser.iter() if local(x) in
+    # Width, grid and error-bar styling may vary. Series encodings and uncertainty values must match.
+    codes = tuple((local(x), x.get('val')) for x in iter_without_errbars(ser) if local(x) in
                   ('srgbClr', 'schemeClr', 'prstClr', 'prstDash', 'symbol', 'smooth'))
-    return tuple(data), codes
+    return tuple(data), codes, err_bars(ser)
 
 
 def chart(z, part):
@@ -92,9 +141,10 @@ def chart(z, part):
     return data, tuple(axes), books
 
 
-def inspect_page(z, part, prefix):
+def inspect_page(z, part, prefix, claim_prefix='结论标题/'):
     root = ET.fromstring(z.read(part))
-    sections = {k: Counter() for k in ('标记文字', '表格', '公式', '图片', '图表与工作簿')}
+    sections = {k: Counter() for k in ('标记文字', '结论标题', '表格', '公式', '图片', '图表与工作簿')}
+    claim_stem = claim_prefix.rstrip('/')
     for sp in root.findall('.//{*}sp'):
         name = sp.find('.//{*}cNvPr')
         name = name.get('name', '') if name is not None else ''
@@ -103,6 +153,11 @@ def inspect_page(z, part, prefix):
             if not value or not name[len(prefix):].strip():
                 raise ValueError(f'{part} 证据文字或标识为空')
             sections['标记文字'][name, value] += 1
+        elif claim_prefix and (name == claim_stem or name.startswith(claim_prefix)):
+            value = content(sp)
+            if not value:
+                raise ValueError(f'{part} 结论标题内容为空')
+            sections['结论标题'][name, value] += 1
     for tbl in root.findall('.//{*}tbl'):
         values = tuple(tuple(content(cell) for cell in row.findall('{*}tc'))
                        for row in tbl.findall('{*}tr'))
@@ -124,7 +179,7 @@ def inspect_page(z, part, prefix):
     return sections
 
 
-def compare(path, groups, prefix='证据/', require_text=False):
+def compare(path, groups, prefix='证据/', require_text=False, claim_prefix='结论标题/', require_claim_title=False):
     if not prefix.strip():
         raise ValueError('证据标记前缀不能为空')
     with ZipFile(path) as z:
@@ -132,15 +187,17 @@ def compare(path, groups, prefix='证据/', require_text=False):
         for group in groups:
             if len(group) < 2 or len(set(group)) != len(group) or any(i < 1 or i > len(order) for i in group):
                 raise ValueError('每组至少给出两个互异的有效放映页码')
-            base = inspect_page(z, order[group[0]-1], prefix)
+            base = inspect_page(z, order[group[0]-1], prefix, claim_prefix)
             if not any(base.values()):
                 raise ValueError(f'第 {group[0]} 页未识别到可比证据')
             if not base['标记文字']:
                 if require_text:
                     raise ValueError(f'第 {group[0]} 页缺少标记文字')
                 print('未标记分析与限定文字，请单独核查。')
+            if require_claim_title and not base['结论标题']:
+                raise ValueError(f'第 {group[0]} 页缺少结论标题标记')
             for i in group[1:]:
-                other = inspect_page(z, order[i-1], prefix)
+                other = inspect_page(z, order[i-1], prefix, claim_prefix)
                 differences = [key for key in base if base[key] != other[key]]
                 if differences:
                     raise ValueError(f'第 {group[0]} 与 {i} 页存在差异  ' + '、'.join(differences))
@@ -153,9 +210,11 @@ def main():
     cli.add_argument('deck')
     cli.add_argument('--group', type=int, nargs='+', required=True, action='append', metavar='PAGE')
     cli.add_argument('--prefix', default='证据/')
+    cli.add_argument('--claim-prefix', default='结论标题/')
     cli.add_argument('--require-text', action='store_true')
+    cli.add_argument('--require-claim-title', action='store_true')
     args = cli.parse_args()
-    compare(args.deck, args.group, args.prefix, args.require_text)
+    compare(args.deck, args.group, args.prefix, args.require_text, args.claim_prefix, args.require_claim_title)
     print('请另查原始数据、图例对应、未标记文字、备注和实际渲染。')
 
 

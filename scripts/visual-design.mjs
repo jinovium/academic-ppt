@@ -5,6 +5,11 @@
  * Frame coordinates are for 1280 × 720. Pass an explicit frame for another canvas.
  */
 import {HEU,rect,rows,columns} from './academic-layout.mjs';
+import {
+  HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,
+  headerProfile,resolveHeader,assertNoHeaderCollision
+} from './header-profiles.mjs';
+export {HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,headerProfile,resolveHeader,assertNoHeaderCollision};
 
 const none={style:'solid',width:0,fill:'none'};
 const role=(font,pt,ink,bold=false)=>({font,pt,ink,bold});
@@ -83,12 +88,21 @@ function merge(a={},b={}){
   }
   return out;
 }
+// Decoupled body designs derived from the three reference art directions.
+export const bodyDesigns=Object.fromEntries(Object.entries(directions).map(([k,v])=>[
+  k,{name:v.name,paper:v.paper,rule:v.rule,accent:v.accent,tone:k==='night'?'dark':'light',
+     roles:v.roles,table:v.table,chart:v.chart}
+]));
+
 export function design(base,patch={}){
-  const spec=typeof base==='string'?(Object.hasOwn(directions,base)?directions[base]:null):base;
+  const spec=typeof base==='string'
+    ?(Object.hasOwn(directions,base)?directions[base]:(Object.hasOwn(bodyDesigns,base)?bodyDesigns[base]:null))
+    :base;
   if(!spec)throw Error('传入自定义设计，或明确选用起点');
   const v=merge(merge({},spec),patch);
   nonempty(v.name,'风格名称');nonempty(v.paper,'页面底色');
   if(!v.roles?.prose||!v.roles?.title)throw Error('须定义正文和题名的字体层次');
+  if(v.header!==undefined&&v.header!==null)v.header=headerProfile(v.header);
   return v;
 }
 
@@ -99,7 +113,7 @@ export function keepUnits(value,units=['mm²','mm','kN','kPa','m/s','ms']){
   return value.replace(new RegExp('(\\d) (?=(?:'+names.join('|')+')(?![A-Za-z0-9²³/]))','gu'),'$1\u00a0');
 }
 
-export function createDesign(p,slots,input,{width=1280,height=720}={}){
+export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null}={}){
   if(![width,height].every(x=>Number.isFinite(x)&&x>0))throw Error('画布尺寸须为有限正数');
   const spec=design(input);
   const master=p.masters.add(spec.name);
@@ -140,36 +154,74 @@ export function createDesign(p,slots,input,{width=1280,height=720}={}){
     return scope.shapes.add({name:'版面分隔',geometry:'line',position:rect(x1,y1,x2-x1,y2-y1),
       line:line(ink,weight),fill:'none'});
   }
+  function buildFormalFrame(hdr,change,hasFooter){
+    const rules=[...(hdr.dashRule?[hdr.dashRule]:[]),...hdr.dividerRules,...(hdr.footerRule?[hdr.footerRule]:[])];
+    const fields=[...(hdr.headerBand?[hdr.headerBand]:[]),...hdr.accentBlocks.map(b=>[...b,hdr.pal.accent])];
+    const base={
+      paper:change.paper??spec.paper,fields,rules,
+      title:hdr.titleBox?{box:hdr.titleBox,role:'title',font:hdr.titleStyle.font,pt:hdr.titlePt,
+        ink:hdr.pal.title,bold:hdr.titleStyle.bold,align:hdr.titleStyle.align,
+        ...(hdr.titleLineSpacing?{leading:hdr.titleLineSpacing}:{})}:undefined,
+      section:hdr.chapterBox?{box:hdr.chapterBox,role:'section',font:hdr.chapterStyle.font,
+        pt:hdr.chapterStyle.pt,ink:hdr.pal.chapter,bold:hdr.chapterStyle.bold,align:hdr.chapterStyle.align}:undefined,
+      notice:hasFooter&&hdr.noticeBox?{box:hdr.noticeBox,role:'tag',ink:hdr.pal.footerText,align:'left'}:undefined,
+      page:hasFooter&&hdr.pageBox?{box:hdr.pageBox,role:'folio',ink:hdr.pal.folio,align:'right'}:undefined,
+      areas:{body:hdr.bodyArea}
+    };
+    const merged=merge(base,change);
+    assertNoHeaderCollision(merged.areas,hdr);
+    return merged;
+  }
   // The frame carries recurring print features only. Page data stay native.
-  function page({title,section,notice,frame:change={},name='正文',extra={}}){
-    const f=merge(merge({},spec.frame),change);
+  function page({title,section,pageTitle,chapterLabel,titleKind='rubric',notice,header,headerVariant='auto',
+      tone,hasFooter=true,frame:change={},name='正文',extra={},logo=logoImage}){
+    const realTitle=pageTitle??title, realSection=chapterLabel??section;
+    const activeHeader=header===null?null:(header??spec.header??null);
+    let resolved=null, f=null;
+    if(activeHeader){
+      const resolvedTone=tone??spec.tone??(spec.paper?.toUpperCase()==='#071B32'?'dark':'light');
+      resolved=resolveHeader(activeHeader,{chapterLabel:realSection??'',pageTitle:realTitle??'',
+        tone:resolvedTone,variant:headerVariant,hasFooter,canvas:{width,height}});
+      f=buildFormalFrame(resolved,change,hasFooter);
+    } else {
+      f=merge(merge({},spec.frame),change);
+    }
     if(['title','section','notice','areas','page','rules','fields','paper'].some(k=>Object.hasOwn(extra,k)))
       throw Error('额外占位符名称与版式字段重复');
-    const fields={title,section,notice,...extra};
-    if(title!==undefined&&title!==null)nonempty(title,'题名');
+    const fields={title:realTitle,section:realSection,notice,...extra};
+    if(realTitle!==undefined&&realTitle!==null)nonempty(realTitle,'题名');
     const used=Object.keys(fields)
       .filter(k=>fields[k]!==undefined&&fields[k]!==null&&fields[k]!=='');
     if(used.some(k=>!f[k]?.box))throw Error('缺少对应的文字位置 '+used.filter(k=>!f[k]?.box).join(','));
-    const key=JSON.stringify([name,f,used]);
+    const titleName=titleKind==='claim'?'结论标题/页题':'Title';
+    const key=JSON.stringify([name,f,used,titleName,resolved?.logoPlate??null,!!logo]);
     if(!layouts.has(key)){
       const layout=p.layouts.add(spec.name+' · '+name+' '+(layouts.size+1));
       layout.setParentLayoutId(master.id);layout.background.fill=f.paper??spec.paper;
       // These are structural background regions on the layout, never fake figures.
       for(const [x,y,w,h,fill] of f.fields??[])layout.shapes.add({name:'背景分区',geometry:'rect',
         position:box([x,y,w,h]),fill,line:{...none}});
+      if(resolved?.logoPlate){
+        const [lx,ly,lw,lh,lfill,lbd]=resolved.logoPlate;
+        layout.shapes.add({name:'页眉/校标底板',geometry:'roundRect',position:box([lx,ly,lw,lh]),
+          fill:lfill,line:lbd?line(lbd,0.8):{...none}});
+      }
+      if(resolved&&logo&&layout.images?.add)
+        layout.images.add({name:'页眉/校标',blob:logo,position:box(resolved.logoBox)});
       for(const a of f.rules??[])rule(layout,...a);
       const refs=new Map();
       used.forEach((k,i)=>{
         const info=f[k];
-        refs.set(k,slots.defineLayoutSlot(layout,{name:k==='title'?'Title':k,type:k==='title'?'title':'body',
-          index:i,position:box(info.box),style:style(info.role,info)}));
+        refs.set(k,slots.defineLayoutSlot(layout,{name:k==='title'?titleName:(k==='section'?'页眉/章节':k),
+          type:k==='title'?'title':'body',index:i,position:box(info.box),style:style(info.role,info)}));
       });
       if(f.page)slots.addSlideNumber(layout,{position:box(f.page.box),style:style(f.page.role,f.page)});
       layouts.set(key,{layout,refs});
     }
     const {layout,refs}=layouts.get(key),s=p.slides.add({layoutId:layout.id});
     for(const [k,slot] of refs)slots.fillLayoutSlot(s,slot,nonempty(fields[k],k));
-    return {s,areas:Object.fromEntries(Object.entries(f.areas??{}).map(([k,b])=>[k,box(b)]))};
+    const areas=Object.fromEntries(Object.entries(f.areas??{}).map(([k,b])=>[k,box(b)]));
+    return {s,areas,body:areas.body,header:resolved};
   }
   function table(s,b,weights,data,options={}){
     const area=box(b), cfg={rule:spec.rule,...spec.table,...options};

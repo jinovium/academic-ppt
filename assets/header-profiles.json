@@ -1,0 +1,133 @@
+{
+  "canvas": { "width": 1280, "height": 720 },
+  "defaultProfile": "heu-reference",
+  "logoAsset": {
+    "file": "heu-logo.png",
+    "provenance": "extracted-from-bookends",
+    "source": "assets/heu-bookends.pptx#ppt/media/image2.png",
+    "nativeSizePx": [1017, 270],
+    "aspectRatio": 3.7666667
+  },
+  "profiles": {
+    "heu-reference": {
+      "id": "heu-reference",
+      "name": "学校模板参考式",
+      "provenance": "reconstructed-from-screenshot",
+      "provenanceNote": "几何位置、字号、线宽与灰阶均依据用户正文页眉截图参考重建；仅主色 #004EA2 与校标 PNG 取自原生首尾母本，不声称为学校官方强制规范。",
+      "margins": { "left": 16, "right": 24, "top": 14, "bodySide": 24, "logoGap": 22, "dashGap": 12 },
+      "logo": {
+        "single": [1058, 13, 198, 52.6],
+        "twoLine": [1058, 19, 198, 52.6],
+        "aspectLocked": true
+      },
+      "accentBlocks": {
+        "single": [[16, 18, 24, 42], [45, 18, 5, 42]],
+        "twoLine": [[16, 18, 24, 54], [45, 18, 5, 54]]
+      },
+      "chapterLabel": {
+        "left": 58, "top": 17, "height": 44, "twoLineHeight": 54,
+        "minWidth": 106, "maxWidth": 196, "defaultWidth": 134,
+        "font": "华文中宋", "fallbackFont": "宋体", "pt": 23, "bold": true, "align": "left"
+      },
+      "connectorDash": {
+        "normalWidth": 72, "compactWidth": 30, "minWidth": 20, "weight": 1.5,
+        "ySingle": 39, "yTwoLine": 45
+      },
+      "pageTitle": {
+        "font": "华文中宋", "latinFont": "Times New Roman", "fallbackFont": "宋体",
+        "singlePt": 19.5, "twoLinePt": 17.5, "minPt": 16.5, "maxPt": 20.5,
+        "bold": false, "maxLines": 2, "lineSpacing": 1.12,
+        "topSingle": 17, "heightSingle": 44,
+        "topTwoLine": 14, "heightTwoLine": 62,
+        "align": "left"
+      },
+      "divider": {
+        "ySingle": 74, "yTwoLine": 88,
+        "leftWeight": 3.2, "rightWeight": 2.4, "gap": 10, "leftOverhang": 14
+      },
+      "bodyArea": {
+        "single": [24, 88, 1232, 590],
+        "twoLine": [24, 102, 1232, 576],
+        "singleNoFooter": [24, 88, 1232, 612],
+        "twoLineNoFooter": [24, 102, 1232, 598]
+      },
+      "footer": {
+        "ruleY": 684, "ruleWeight": 0.75,
+        "notice": [24, 687, 560, 26],
+        "page": [1184, 687, 72, 26]
+      },
+      "tones": {
+        "light": {
+          "headerFill": null, "accent": "#004EA2", "chapter": "#004EA2",
+          "dash": "#68737E", "title": "#4A5560", "ruleLeft": "#004EA2",
+          "ruleRight": "#B4BCC4", "footerRule": "#D8E0E8",
+          "footerText": "#5A6B7C", "folio": "#004EA2", "logoPlate": null
+        },
+        "dark": {
+          "headerFill": "#F5F8FC", "accent": "#004EA2", "chapter": "#004EA2",
+          "dash": "#68737E", "title": "#3C4956", "ruleLeft": "#004EA2",
+          "ruleRight": "#607D99", "footerRule": "#26435F",
+          "footerText": "#AFC6DC", "folio": "#8FDDF6", "logoPlate": null
+        }
+      }
+    },
+    "formal-academic": {
+      "id": "formal-academic",
+      "name": "正式学术左齐式",
+      "provenance": "authored-academic-system",
+      "provenanceNote": "自主设计的正式学术汇报页眉，以旧版左对齐学术主标题为基线，强化本页主题的主入口地位，章节标签作轻量化上置眉标。",
+      "margins": { "left": 30, "right": 28, "top": 12, "bodySide": 30, "logoGap": 34 },
+      "logo": {
+        "single": [1068, 17, 184, 48.8],
+        "twoLine": [1068, 25, 184, 48.8],
+        "aspectLocked": true
+      },
+      "accentBlocks": {
+        "single": [[30, 16, 4, 15]],
+        "twoLine": [[30, 14, 4, 15]]
+      },
+      "chapterLabel": {
+        "left": 41, "top": 12, "twoLineTop": 10, "width": 620, "height": 22,
+        "font": "微软雅黑", "fallbackFont": "黑体", "pt": 12.5, "bold": true, "align": "left"
+      },
+      "pageTitle": {
+        "left": 30, "width": 1004,
+        "font": "微软雅黑", "latinFont": "Segoe UI", "fallbackFont": "黑体",
+        "singlePt": 22, "twoLinePt": 19, "minPt": 17.5, "maxPt": 23,
+        "bold": true, "maxLines": 2, "lineSpacing": 1.1,
+        "topSingle": 35, "heightSingle": 39,
+        "topTwoLine": 32, "heightTwoLine": 58,
+        "align": "left"
+      },
+      "divider": {
+        "ySingle": 80, "yTwoLine": 97,
+        "weight": 1.2, "keylineWeight": 2.2, "keylineWidth": 72
+      },
+      "bodyArea": {
+        "single": [30, 92, 1222, 586],
+        "twoLine": [30, 109, 1222, 569],
+        "singleNoFooter": [30, 92, 1222, 608],
+        "twoLineNoFooter": [30, 109, 1222, 591]
+      },
+      "footer": {
+        "ruleY": 684, "ruleWeight": 0.75,
+        "notice": [30, 687, 560, 26],
+        "page": [1180, 687, 72, 26]
+      },
+      "tones": {
+        "light": {
+          "headerFill": null, "accent": "#004EA2", "chapter": "#004EA2",
+          "title": "#12202E", "rule": "#CBD5DF", "keyline": "#004EA2",
+          "footerRule": "#D8E0E8", "footerText": "#5A6B7C", "folio": "#004EA2",
+          "logoPlate": null
+        },
+        "dark": {
+          "headerFill": null, "accent": "#8FDDF6", "chapter": "#8FDDF6",
+          "title": "#F3F8FD", "rule": "#2B4A68", "keyline": "#8FDDF6",
+          "footerRule": "#26435F", "footerText": "#AFC6DC", "folio": "#8FDDF6",
+          "logoPlate": { "fill": "#F4F8FC", "border": "#365B80", "padX": 8, "padY": 5 }
+        }
+      }
+    }
+  }
+}

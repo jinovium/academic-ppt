@@ -68,7 +68,7 @@ def inspect_deck(z):
         for sp in slide.findall('.//{*}sp'):
             tag=sp.find('.//{*}cNvPr')
             name=tag.get('name','') if tag is not None else ''
-            if placeholder(sp) in ('title','ctrTitle') or name.lower() in ('title','页题'):
+            if placeholder(sp) in ('title','ctrTitle') or name.lower() in ('title','页题') or name.startswith('结论标题'):
                 title=' '.join(paragraphs(sp))
                 if title:
                     break
