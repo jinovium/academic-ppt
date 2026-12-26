@@ -1,5 +1,8 @@
 """Read-only smoke checks for the installed skill and its bundled examples."""
 import argparse
+import hashlib
+from template import BRAND, PAIR, inspect as inspect_template
+from check_deck import inspect as inspect_deck
 import posixpath
 import re
 import subprocess
@@ -42,12 +45,33 @@ def check_docs():
                 headings = re.findall(r'^#{1,6} (.+)$',item.read_text('utf-8-sig'),re.M)
                 check(anchor in [h.lower().replace(' ', '-') for h in headings],
                       f'{page.name} 章节链接失效 {link}')
-    for name in ['defense-layout.mjs', 'example-decks.mjs', 'preview.ps1', 'rehearse.py']:
+    for name in ['academic-layout.mjs', 'template.py', 'check_deck.py', 'defense-layout.mjs', 'example-decks.mjs', 'preview.ps1', 'rehearse.py']:
         check((ROOT / 'scripts' / name).is_file(), f'缺少 {name}')
     for img in [*(f'0{n}' for n in range(1, 6)), 'preview']:
         with (ROOT / 'references/gallery' / (img + '.png')).open('rb') as file:
             check(file.read(8) == b'\x89PNG\r\n\x1a\n', f'图片格式异常 {img}')
     print('技能入口、脚本、本地链接及参考图检查通过')
+
+
+def check_brand():
+    files = [(PAIR, BRAND['templateSha256']),
+             (ROOT / 'assets' / BRAND['reference'], BRAND['referenceSha256'])]
+    for path, expected in files:
+        check(hashlib.sha256(path.read_bytes()).hexdigest() == expected, f'请核对资产版本 {path.name}')
+    report = inspect_template(PAIR)
+    check(report['pages'] == 2 and report['canvasEmu'] == BRAND['canvasEmu'], '首尾页或画幅异常')
+    cover,closing = [p['objects'] for p in report['endpoints']]
+    check(all(any(s['id']==key and s['runs']==value for s in cover)
+              for key,value in BRAND['fields'].items()), '封面字段与配置不符')
+    for objects in [cover,closing]:
+        check(any(s['kind']=='pic' for s in objects), '首尾页校标丢失')
+        check(any(BRAND['palette']['primary'][1:] in s['rgb'] for s in objects), '校色不匹配')
+        check(any(BRAND['font'] in s['fonts'] for s in objects), '标题字体不匹配')
+    check(all(re.fullmatch(r'#[0-9A-Fa-f]{6}',v) for v in BRAND['palette'].values()), '配色值格式异常')
+    check(any('请各位老师指正' in s['runs'] for s in closing), '结束页与所选母本不一致')
+    _, issues, review = inspect_deck(PAIR, count=2)
+    check(not issues and not review, str(issues+review))
+    print('已确认单页、校色、模板首尾对象和原生字段检查通过')
 
 
 def check_pptx(file, expected, cover_only=False):
@@ -82,6 +106,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
     check_docs()
+    check_brand()
     check_pptx(ROOT / 'assets/heu-cover.pptx', 1, True)
     for name, pages, end, minutes, evidence in EXAMPLES:
         file = ROOT / 'assets' / name

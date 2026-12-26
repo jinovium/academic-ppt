@@ -1,0 +1,67 @@
+{
+  "name": "哈尔滨工程大学",
+  "template": "heu-bookends.pptx",
+  "source": "用户提供的《毕业论文哈工程专属PPT模板》",
+  "sourcePages": [
+    1,
+    28
+  ],
+  "sourceSha256": "f10610ff3118366a6fabc415a0395f70c674ba311f3566635109de830010afcd",
+  "templateSha256": "a266f1524c4bd0aa703d0f8f6bfcbde2b05292c753144bf55f16cce13ef2f2fd",
+  "canvasEmu": [
+    12192000,
+    6858000
+  ],
+  "font": "微软雅黑",
+  "closingCreditFont": "等线",
+  "palette": {
+    "primary": "#004EA2",
+    "secondary": "#0070C0",
+    "highlight": "#00B0F0",
+    "background": "#FFFFFF",
+    "body": "#222E38",
+    "muted": "#3E5366",
+    "rule": "#7CABC9",
+    "tint": "#DEEFFA",
+    "surface": "#F1F7FC",
+    "accent": "#B84C08"
+  },
+  "origin": {
+    "sampled": [
+      "primary",
+      "secondary",
+      "highlight",
+      "font",
+      "closingCreditFont"
+    ],
+    "adapted": [
+      "background",
+      "body",
+      "muted",
+      "rule",
+      "tint",
+      "surface",
+      "accent"
+    ]
+  },
+  "fields": {
+    "13": [
+      "答辩人",
+      "：",
+      "姓名"
+    ],
+    "14": [
+      "指导老师：",
+      "教师姓名"
+    ],
+    "15": [
+      "学术报告题目"
+    ],
+    "16": [
+      "哈尔滨工程大学"
+    ]
+  },
+  "closingFields": {},
+  "reference": "approved-result.png",
+  "referenceSha256": "86dbdf79c8a86a4efbdfe7f265c07d53a67ee0686be5ef0aad5447592e5041ab"
+}

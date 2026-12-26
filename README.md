@@ -1,29 +1,23 @@
 # 学术报告与答辩 PPT
 
-个人 Codex 技能 `$academic-ppt`。默认使用哈工程封面与配色，按场合、发言时长和图表内容安排内页。
+个人 Codex 技能 `$academic-ppt`。面向船舶与海洋工程等理工科报告，按研究问题组合工况、公式、时序图、曲线、表格和完整分析。默认沿用用户提供的哈尔滨工程大学原生首尾页与配色。
 
-[技能入口](SKILL.md) · [版式图谱](references/layouts.md) · [会议和答辩实录笔记](references/observations.md) · [科研图表检查](references/evidence.md)
+[技能入口](SKILL.md)　[版式选择](references/layouts.md)　[品牌与验收](references/design.md)　[制作工具](references/production.md)　[科研核对](references/evidence.md)
 
-![开题、答辩与会议短讲的内页对照](references/gallery/preview.png)
+## 正文视觉参考
 
-## 同一研究材料的三种讲法
+![用户确认的版式参考，仅表示信息组织方式](assets/approved-result.png)
 
-| 场景 | 可编辑样稿 | 阅读重点 |
-| --- | --- | --- |
-| 开题 | [7 页开题示例](assets/开题答辩示例.pptx) | 研究问题、对照方案、前期基础与阶段计划 |
-| 学位答辩 | [6 页答辩示例](assets/液面峰值的采样误差.pptx) | 定量判断、证据边界与追问推导 |
-| 会议短讲 | [4 页会议示例](assets/会议短讲示例.pptx) | 以主图和工况对照讲清一项发现 |
+图中形态、曲线和示意文字仅用作排版参考。正式报告采用自己的研究证据。版式根据材料选择，不固定图数、栏数和分区。
 
-三份示例采用构造波形。个人答辩原稿、研究数据和试排文件留在本机。
+## 调用
 
-## 使用与维护
+> 用 $academic-ppt 将我的论文、曲线数据和三个工况的流场图做成 12 分钟学术报告。保留学校首尾页，统一比较口径，图表旁写完整分析，交付可编辑 PPTX 和预览。
 
-> 用 $academic-ppt 把这篇论文做成 12 分钟的国内会议报告，保留关键对照图，附讲者备注。
+> 用 $academic-ppt 重排这份答辩 PPT，保持研究内容、数据、出处、讲者备注和学校首尾页。按证据关系重排正文，另存并逐页检查。
 
-> 用 $academic-ppt 做博士预答辩。每项工作说清原有局限、个人贡献、验证依据和适用范围。
+## 保存与维护
 
-本仓库根目录就是技能目录。已安装的本机副本直接跟踪 `main`。在另一台已获仓库访问权的计算机上，可将仓库克隆到该用户的 `.codex/skills/academic-ppt` 空目录。
+仓库根目录即技能目录。已安装的本机副本跟踪 main。另一台已获访问权的设备可将仓库克隆到用户的 `.codex/skills/academic-ppt` 空目录。用 Python 3.9 或更高版本执行 `python -X utf8 scripts/check_skill.py`。实际输出另做渲染检查。
 
-通用改进随实际使用反馈维护，变更记录见 Git 提交历史。可在仓库根目录用 Python 3.9 或更高版本运行 `python -X utf8 scripts/check_skill.py` 检查技能和示例文件。版面还需结合实际渲染核对。
-
-用户提供的封面和参考图仅供个人使用。
+既有[开题](assets/开题答辩示例.pptx)、[答辩](assets/液面峰值的采样误差.pptx)、[会议](assets/会议短讲示例.pptx)和[现场观察](references/observations.md)保留作讲述结构参考。首尾页和密度使用当前规则。用户模板及参考图仅供个人使用。实际报告、研究数据和一次性校准文件不进入仓库。

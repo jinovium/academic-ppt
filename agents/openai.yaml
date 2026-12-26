@@ -1,4 +1,4 @@
 interface:
   display_name: "学术报告与答辩 PPT"
-  short_description: "按场合制作学术报告和学位答辩，沿用哈工程封面和配色，重排图表与章节"
-  default_prompt: "用 $academic-ppt 根据我的研究材料和发言时长制作可编辑的 PPT，按场合设计内页，保留哈工程封面与配色，配好讲者备注和问答备份。"
+  short_description: "保留学校首尾页，按研究问题紧凑编排时序图、曲线、表格、公式与完整分析"
+  default_prompt: "用 $academic-ppt 把我的研究材料做成可编辑的高密度学术报告，保留学校原生首尾页，按各页证据关系选版并渲染检查。"
