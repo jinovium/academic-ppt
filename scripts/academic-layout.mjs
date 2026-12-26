@@ -1,7 +1,7 @@
 /**
- * Native, content-led slides. Pass an Artifact Tool presentation and the runtime's
- * native_layout_slots.mjs. All frame geometry is in a 1280 x 720 design space.
- * The caller supplies actual sections, data and explanations. No sample data here.
+ * HEU bookends and independent geometry primitives for editable academic slides.
+ * For arbitrary art direction use visual-design.mjs or the existing project tool.
+ * The optional banded layout below keeps older 1280 x 720 sources reproducible.
  */
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -13,32 +13,32 @@ export const rect=(left,top,width,height)=>({left,top,width,height});
 const blank={fill:'none',style:'solid',width:0};
 const length=(v,label)=>{if(!Number.isFinite(v)||v<=0)throw Error(label+'须为正数');return v};
 const checkLabel=v=>{if(typeof v!=='string'||!v.trim())throw Error('缺少标题或图注');return v};
-function valid(b){
+function valid(b,{width=1280,height=720}={}){
   if(!b||![b.left,b.top,b.width,b.height].every(Number.isFinite)||b.left<0||b.top<0||b.width<=0||b.height<=0||
-     b.left+b.width>1280.01||b.top+b.height>720.01)throw Error('分区无可用空间或超出画布 '+JSON.stringify(b));
+     b.left+b.width>width+.01||b.top+b.height>height+.01)throw Error('分区无可用空间或超出画布 '+JSON.stringify(b));
   return b;
 }
-export function inset(b,x=6,y=x){
+export function inset(b,x=6,y=x,canvas){
   if(x<0||y<0)throw Error('内边距不能为负');
-  return valid(rect(b.left+x,b.top+y,b.width-2*x,b.height-2*y));
+  return valid(rect(b.left+x,b.top+y,b.width-2*x,b.height-2*y),canvas);
 }
-function split(b,weights,gap,vertical){
-  valid(b);
+function split(b,weights,gap,vertical,canvas){
+  valid(b,canvas);
   if(!Array.isArray(weights)||!weights.length||!Number.isFinite(gap)||gap<0)throw Error('请给出分区比例和非负间隔');
   const sum=weights.reduce((s,x)=>s+length(x,'分区权重'),0);
   const size=length((vertical?b.height:b.width)-(weights.length-1)*gap,'余量')/sum;
   let cursor=vertical?b.top:b.left;
   return weights.map(w=>{
     const r=vertical?rect(b.left,cursor,b.width,w*size):rect(cursor,b.top,w*size,b.height);
-    cursor+=w*size+gap;return valid(r);
+    cursor+=w*size+gap;return valid(r,canvas);
   });
 }
-export const columns=(area,weights,gap=10)=>split(area,weights,gap,false);
-export const rows=(area,weights,gap=10)=>split(area,weights,gap,true);
+export const columns=(area,weights,gap=10,canvas)=>split(area,weights,gap,false,canvas);
+export const rows=(area,weights,gap=10,canvas)=>split(area,weights,gap,true,canvas);
 
 // A starting point when no exact geometry is required. The split is local
 // to one evidence group. Pair with rows()/columns() for mixed layouts.
-export function regions(area,relation,{count,weights,axis,gap=12}={}){
+export function regions(area,relation,{count,weights,axis,gap=12,canvas}={}){
   const defaults={
     comparison:['x',null], sequence:['x',null], process:['y',[1,2.5]],
     primary:['x',[61,39]], mechanism:['x',[55,45]], joint:['y',[67,33]],
@@ -52,7 +52,7 @@ export function regions(area,relation,{count,weights,axis,gap=12}={}){
   if(count&&w.length!==count)throw Error('组数与给定比例不一致');
   const along=axis??direction;
   if(!['x','y'].includes(along))throw Error('分区方向为 x 或 y');
-  return (along==='x'?columns:rows)(area,w,gap);
+  return (along==='x'?columns:rows)(area,w,gap,canvas);
 }
 
 // Keep the font constant. First redistribute a single crowded conditions row.
@@ -94,7 +94,8 @@ export async function openHeu({PresentationFile,FileBlob},fields={}){
   return {p,cover,closing,file,finish};
 }
 
-export function createAcademicLayout(p,slots,chapters=[],options={}){
+// Opt-in compatibility for documents originally built with section tabs and bands.
+export function createBandedLayout(p,slots,chapters=[],options={}){
   const {brand=HEU,subject='',notice='',navigation='auto',titlePt=26,navPt=14.5}=options;
   const c=brand.palette,face=brand.font;
   if(!Array.isArray(chapters)||new Set(chapters).size!==chapters.length||
@@ -116,7 +117,6 @@ export function createAcademicLayout(p,slots,chapters=[],options={}){
   function text(scope,name,value,b,pt=16,opts={}){
     valid(b);
     const {color=c.body,bold=false,align='left',pad=0,fill='none',line=blank,vertical='middle',leading,emphasis=[]}=opts;
-    if(['Title','Subtitle','Panel heading'].includes(name)&&/[。.]$/.test(value.trim()))throw Error('检查标题末尾 '+value);
     const box=scope.shapes.add({name,geometry:'textbox',position:b,fill,line:{...line}});
     box.text=value;
     box.text.style=style(pt,color,bold,align,pad,vertical,leading);
@@ -178,7 +178,6 @@ export function createAcademicLayout(p,slots,chapters=[],options={}){
   }
   function page({chapter='',title,aside='',asideWidth=414,conditions=[],weights,source=subject,tag=notice}){
     checkLabel(title);
-    if(/[。.]$/.test(title.trim()))throw Error('检查页题末尾');
     if(mode!=='none'&&!chapters.includes(chapter))throw Error('请核对章节与目录');
     const hasBar=mode!=='none',w=1254,l=13,y=hasBar?34:6,th=52;
     const titleWidth=w-(aside?asideWidth+14:0);
@@ -235,3 +234,6 @@ export function createAcademicLayout(p,slots,chapters=[],options={}){
   }
   return {page,text,style,table,panel,rule,matrix,regions,columns,rows,inset,c,face,mode};
 }
+
+// Preserve the public import used by existing single-source manuscripts.
+export {createBandedLayout as createAcademicLayout};

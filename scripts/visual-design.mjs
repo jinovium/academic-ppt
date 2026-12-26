@@ -1,0 +1,220 @@
+/**
+ * Content-led academic art direction for editable PowerPoint.
+ * No default look. Use a starting point, adapt it, or pass an independent design.
+ * Physical colour maps, comparison series and scientific data live with the content.
+ * Frame coordinates are for 1280 × 720. Pass an explicit frame for another canvas.
+ */
+import {HEU,rect,rows,columns} from './academic-layout.mjs';
+
+const none={style:'solid',width:0,fill:'none'};
+const role=(font,pt,ink,bold=false)=>({font,pt,ink,bold});
+const slot=(box,role,align='left',opts={})=>({box,role,align,...opts});
+const blue=HEU.palette.primary;
+
+// Examples of complete, deliberately different systems. Frames are replaceable
+// per page. No content type is tied to any look or to a position in the deck.
+export const directions={
+  journal:{
+    name:'期刊图版',paper:'#FFFFFF',rule:'#8999A8',accent:blue,
+    roles:{
+      title:role('华文中宋',26,'#121F2A',true),section:role('黑体',15,blue),
+      prose:role('宋体',16.5,'#14222E'),label:role('黑体',16,'#121F2A'),
+      caption:role('宋体',15,'#182839'),number:role('Times New Roman',16,'#162637'),
+      tag:role('宋体',13,'#46596C'),folio:role('Times New Roman',15,blue,true),
+      head:role('黑体',14.5,'#152739'),cell:role('宋体',15,'#152739'),
+      formula:role('Cambria Math',19,'#121E29'),tick:role('Times New Roman',14,'#142435')
+    },
+    frame:{
+      title:slot([172,8,936,51],'title','center'),section:slot([30,14,138,38],'section'),
+      notice:slot([30,680,466,33],'tag'),page:slot([1168,680,82,33],'folio','right'),
+      rules:[[30,64,1250,64,1.7,'#162B3E'],[30,68,1250,68,.7,'#162B3E'],[30,677,1250,677,.8,'#6E8291']],
+      areas:{body:[30,79,1220,587]}
+    },
+    table:{header:'#FFFFFF',border:'three',rule:'#142536',accent:blue},
+    chart:{grid:null,axis:'#374B61',axisWidth:1.3,lineWidth:2.6}
+  },
+  night:{
+    name:'暗场图解',paper:'#071B32',rule:'#365169',accent:'#8FDDF6',
+    roles:{
+      title:role('微软雅黑',27,'#FFFFFF',true),section:role('等线',15,'#8FDDF6',true),
+      prose:role('等线',16.5,'#F0F6FC'),label:role('微软雅黑',15.5,'#F5FAFF',true),
+      caption:role('等线',15,'#D7E6F1'),number:role('Bahnschrift',15,'#F4F9FF'),
+      tag:role('等线',13,'#BDD3E7'),folio:role('Bahnschrift',15,'#8FDDF6'),
+      head:role('等线',15,'#CBE6FF',true),cell:role('等线',15,'#F3F9FF'),
+      formula:role('Cambria Math',19,'#D0F4FF'),tick:role('Bahnschrift',13.5,'#DEEDFD')
+    },
+    frame:{
+      title:slot([744,42,508,103],'title'),section:slot([745,10,382,32],'section'),
+      notice:slot([742,677,433,31],'tag'),page:slot([1183,9,68,33],'folio','right'),
+      areas:{visual:[24,18,688,680],argument:[744,156,508,512]}
+    },
+    table:{header:'#113758',stripe:'#0C2845',border:'tint',rule:'#27455F',accent:'#A0E6F6'},
+    chart:{grid:'#294963',axis:'#7E9EB7',axisWidth:1,lineWidth:3.7}
+  },
+  feature:{
+    name:'专题编辑',paper:'#FAF6ED',rule:'#BDB196',accent:'#98401D',
+    roles:{
+      title:role('微软雅黑',28,'#FFFFFF',true),section:role('等线',16,'#E1F1FF',true),
+      prose:role('等线',16.5,'#292E32'),label:role('微软雅黑',16,'#123E6C',true),
+      caption:role('等线',15,'#243649'),number:role('Georgia',15,'#1C354D'),
+      tag:role('等线',13,'#E1F1FF'),folio:role('Georgia',16,'#F4EADC',true),
+      head:role('微软雅黑',14,'#123E6C',true),cell:role('等线',15,'#172C38'),
+      formula:role('Cambria Math',19,'#153D65'),tick:role('Georgia',13.5,'#273949')
+    },
+    frame:{
+      fields:[[0,0,312,720,blue]],
+      title:slot([23,70,274,142],'title'),section:slot([24,18,214,37],'section'),
+      notice:slot([22,657,276,45],'tag'),page:slot([250,18,40,37],'folio','right'),
+      areas:{aside:[24,224,264,410],body:[338,22,916,676]}
+    },
+    table:{header:'#EDDDC5',stripe:'#F4EDDF',border:'open',rule:'#B69F78',accent:'#98401D'},
+    chart:{grid:'#C7B99D',style:'dotted',axis:'#62747D',axisWidth:1.2,lineWidth:3.1}
+  }
+};
+
+const nonempty=(s,tag)=>{if(typeof s!=='string'||!s.trim())throw Error(tag+'不能为空');return s};
+function merge(a={},b={}){
+  const out={...a};
+  for(const [k,v] of Object.entries(b)){
+    if(v===undefined) continue;
+    if(v===null)delete out[k];
+    else if(Array.isArray(v))out[k]=structuredClone(v);
+    else out[k]=v&&typeof v==='object'?merge(out[k],v):v;
+  }
+  return out;
+}
+export function design(base,patch={}){
+  const spec=typeof base==='string'?(Object.hasOwn(directions,base)?directions[base]:null):base;
+  if(!spec)throw Error('传入自定义设计，或明确选用起点');
+  const v=merge(merge({},spec),patch);
+  nonempty(v.name,'风格名称');nonempty(v.paper,'页面底色');
+  if(!v.roles?.prose||!v.roles?.title)throw Error('须定义正文和题名的字体层次');
+  return v;
+}
+
+// Opt in for plain prose only. Do not rewrite equations, identifiers or quotations.
+export function keepUnits(value,units=['mm²','mm','kN','kPa','m/s','ms']){
+  if(!Array.isArray(units)||!units.length||units.some(s=>typeof s!=='string'||!s.trim()))throw Error('请给出单位名称');
+  const names=[...units].sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^$()|[\]{}\\]/g,'\\$&'));
+  return value.replace(new RegExp('(\\d) (?=(?:'+names.join('|')+')(?![A-Za-z0-9²³/]))','gu'),'$1\u00a0');
+}
+
+export function createDesign(p,slots,input,{width=1280,height=720}={}){
+  if(![width,height].every(x=>Number.isFinite(x)&&x>0))throw Error('画布尺寸须为有限正数');
+  const spec=design(input);
+  const master=p.masters.add(spec.name);
+  const layouts=new Map();
+  const line=(fill,width=1,style='solid')=>({fill,width,style});
+  function box(b){
+    const r=Array.isArray(b)?rect(...b):b;
+    if(!r||![r.left,r.top,r.width,r.height].every(Number.isFinite)||
+       Math.min(r.left,r.top)<0||Math.min(r.width,r.height)<=0||
+       r.left+r.width>width+.01||r.top+r.height>height+.01)throw Error('画布外或无效分区 '+JSON.stringify(b));
+    return r;
+  }
+  function style(key='prose',opts={}){
+    if(!spec.roles[key])throw Error('未定义的文字角色 '+key);
+    const t={...spec.roles[key],...opts};
+    if(!t.font||!t.ink||!Number.isFinite(t.pt)||t.pt<=0)throw Error('请给出有效字体、字号和字色 '+key);
+    const pad=t.pad??0;
+    return {typeface:t.font,fontSize:t.pt+'pt',bold:!!t.bold,italic:!!t.italic,color:t.ink,
+      insets:typeof pad==='number'?{top:0,bottom:0,left:pad,right:pad}:pad,alignment:t.align??'left',
+      verticalAlignment:t.vertical??'middle',autoFit:'none',wrap:'square',
+      ...(t.leading===undefined?{}:{lineSpacing:t.leading})};
+  }
+  function text(scope,name,value,b,key='prose',opts={}){
+    nonempty(value,name);
+    const shape=scope.shapes.add({name,geometry:'textbox',position:box(b),fill:opts.fill??'none',line:{...none}});
+    shape.text=value;shape.text.style=style(key,opts);
+    for(const mark of opts.emphasis??[]){
+      const i=value.indexOf(mark.word);
+      if(i<0||!mark.word)throw Error('强调片段不在原文中 '+mark.word);
+      const r=shape.text.getRange(i,mark.word.length);r.fill=mark.ink??spec.accent;r.bold=mark.bold??true;
+    }
+    return shape;
+  }
+  function rule(scope,x1,y1,x2,y2,weight=1,ink=spec.rule){
+    if(!ink)throw Error('请给出分隔线色或设计中的 rule');
+    if(![x1,y1,x2,y2,weight].every(Number.isFinite)||weight<=0||x1<0||x2>width||y1<0||y2>height||
+       x2<x1||y2<y1||((x2===x1)===(y2===y1)))throw Error('分隔线须为有效平线或竖线');
+    return scope.shapes.add({name:'版面分隔',geometry:'line',position:rect(x1,y1,x2-x1,y2-y1),
+      line:line(ink,weight),fill:'none'});
+  }
+  // The frame carries recurring print features only. Page data stay native.
+  function page({title,section,notice,frame:change={},name='正文',extra={}}){
+    const f=merge(merge({},spec.frame),change);
+    if(['title','section','notice','areas','page','rules','fields','paper'].some(k=>Object.hasOwn(extra,k)))
+      throw Error('额外占位符名称与版式字段重复');
+    const fields={title,section,notice,...extra};
+    if(title!==undefined&&title!==null)nonempty(title,'题名');
+    const used=Object.keys(fields)
+      .filter(k=>fields[k]!==undefined&&fields[k]!==null&&fields[k]!=='');
+    if(used.some(k=>!f[k]?.box))throw Error('缺少对应的文字位置 '+used.filter(k=>!f[k]?.box).join(','));
+    const key=JSON.stringify([name,f,used]);
+    if(!layouts.has(key)){
+      const layout=p.layouts.add(spec.name+' · '+name+' '+(layouts.size+1));
+      layout.setParentLayoutId(master.id);layout.background.fill=f.paper??spec.paper;
+      // These are structural background regions on the layout, never fake figures.
+      for(const [x,y,w,h,fill] of f.fields??[])layout.shapes.add({name:'背景分区',geometry:'rect',
+        position:box([x,y,w,h]),fill,line:{...none}});
+      for(const a of f.rules??[])rule(layout,...a);
+      const refs=new Map();
+      used.forEach((k,i)=>{
+        const info=f[k];
+        refs.set(k,slots.defineLayoutSlot(layout,{name:k==='title'?'Title':k,type:k==='title'?'title':'body',
+          index:i,position:box(info.box),style:style(info.role,info)}));
+      });
+      if(f.page)slots.addSlideNumber(layout,{position:box(f.page.box),style:style(f.page.role,f.page)});
+      layouts.set(key,{layout,refs});
+    }
+    const {layout,refs}=layouts.get(key),s=p.slides.add({layoutId:layout.id});
+    for(const [k,slot] of refs)slots.fillLayoutSlot(s,slot,nonempty(fields[k],k));
+    return {s,areas:Object.fromEntries(Object.entries(f.areas??{}).map(([k,b])=>[k,box(b)]))};
+  }
+  function table(s,b,weights,data,options={}){
+    const area=box(b), cfg={rule:spec.rule,...spec.table,...options};
+    const n=data.length,m=weights.length;
+    if(!n||!m||data.some(a=>a.length!==m||a.some(v=>v==null||!String(v).trim())))
+      throw Error('核对表格数据与缺测说明');
+    const heights=rows(area,cfg.heights??data.map(()=>1),0,{width,height});
+    if(heights.length!==n)throw Error('行数与数据不对应');
+    const tb=s.tables.add({...area,rows:n,columns:m,columnWidths:columns(area,weights,0,{width,height}).map(v=>v.width),
+      values:data.map(a=>a.map(String))});
+    tb.styleOptions={headerRow:false,firstColumn:false,lastColumn:false,totalRow:false,bandedRows:false,bandedColumns:false};
+    const edge=cfg.border==='tint'?line(cfg.rule,.7):{...none};
+    tb.borders.assign(edge);
+    for(let i=0;i<n;i++){
+      tb.rows[i].height=heights[i].height;
+      for(let j=0;j<m;j++){
+        const v=tb.getCell(i,j), hi=cfg.mark?.includes(i+','+j),value=data[i][j];
+        const key=i===0?'head':cfg.numeric?.includes(j)?'number':'cell';
+        v.fill=i===0?(cfg.header??cfg.paper??spec.paper):(i%2===0&&cfg.stripe?cfg.stripe:cfg.paper??spec.paper);
+        v.anchor='center';v.margins={top:0,bottom:0,left:cfg.margin??3,right:cfg.margin??3};
+        v.text.style=style(key,{align:cfg.align?.[j]??'center',...(cfg.pt?{pt:cfg.pt}:{}),
+            ...(hi?{bold:true,ink:cfg.accent??spec.accent}:{}),...cfg.cellStyle?.(i,j,value)});
+      }
+    }
+    if(cfg.border==='three'||cfg.border==='open'){
+      const {left:x,width:w,top:y,height:h}=area;
+      if(cfg.border==='three')rule(s,x,y,x+w,y,1.55,cfg.rule);
+      rule(s,x,y+heights[0].height,x+w,y+heights[0].height,.9,cfg.rule);
+      rule(s,x,y+h,x+w,y+h,cfg.border==='three'?1.55:1,cfg.rule);
+    }
+    return tb;
+  }
+  // Keep series identity external. Styling axes never changes ranges, data or units.
+  function axes(x,y,override={}){
+    const c={...spec.chart,...override},t=spec.roles.tick;
+    const axis=(limits,vertical)=>{
+      const [min,max,majorUnit,format='0']=limits;
+      if(![min,max,majorUnit].every(Number.isFinite)||max<=min||majorUnit<=0)throw Error('坐标范围错误');
+      return {min,max,majorUnit,visible:true,position:vertical?'left':'bottom',tickLabelPosition:'low',
+        textStyle:{typeface:t.font,fontSize:(c.tickPt??t.pt)+'pt',fill:t.ink,bold:!!t.bold},
+        numberFormatCode:format,line:line(c.axis,c.axisWidth),minorGridlines:null,
+        majorGridlines:vertical&&c.grid?line(c.grid,.95,c.style):null};
+    };
+    return {xAxis:axis(x,false),yAxis:axis(y,true),hasLegend:c.legend??false,chartFill:c.paper??spec.paper,
+      plotAreaFill:c.plot??c.paper??spec.paper,chartLine:{...none},plotAreaLine:{...none}};
+  }
+  return {spec,master,page,text,style,rule,table,axes,box};
+}

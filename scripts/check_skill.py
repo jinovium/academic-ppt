@@ -45,9 +45,9 @@ def check_docs():
                 headings = re.findall(r'^#{1,6} (.+)$',item.read_text('utf-8-sig'),re.M)
                 check(anchor in [h.lower().replace(' ', '-') for h in headings],
                       f'{page.name} 章节链接失效 {link}')
-    for name in ['academic-layout.mjs', 'template.py', 'check_deck.py', 'defense-layout.mjs', 'example-decks.mjs', 'preview.ps1', 'rehearse.py']:
+    for name in ['academic-layout.mjs', 'visual-design.mjs', 'compare_evidence.py', 'template.py', 'check_deck.py', 'defense-layout.mjs', 'example-decks.mjs', 'preview.ps1', 'rehearse.py']:
         check((ROOT / 'scripts' / name).is_file(), f'缺少 {name}')
-    for img in [*(f'0{n}' for n in range(1, 6)), 'preview']:
+    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'visual-directions']:
         with (ROOT / 'references/gallery' / (img + '.png')).open('rb') as file:
             check(file.read(8) == b'\x89PNG\r\n\x1a\n', f'图片格式异常 {img}')
     print('技能入口、脚本、本地链接及参考图检查通过')

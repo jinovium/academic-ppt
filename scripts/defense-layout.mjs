@@ -1,7 +1,7 @@
 /**
- * 1280 × 720 native academic defense and conference pages. No external package imports.
+ * Legacy examples only. New decks are free to use any design and the given school bookends.
  * Supply the presentation instance and the active runtime's
- * native_layout_slots.mjs exports. Always start from the one-slide cover.
+ * native_layout_slots.mjs exports. The original examples use a one-slide cover.
  *
  * const kit = createDefenseLayout(presentation, slots,
  *   ['研究问题','方法与验证','结果分析','结论与展望']);

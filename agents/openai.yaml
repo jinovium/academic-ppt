@@ -1,4 +1,4 @@
 interface:
   display_name: "学术报告与答辩 PPT"
-  short_description: "保留学校首尾页，按研究问题紧凑编排时序图、曲线、表格、公式与完整分析"
-  default_prompt: "用 $academic-ppt 把我的研究材料做成可编辑的高密度学术报告，保留学校原生首尾页，按各页证据关系选版并渲染检查。"
+  short_description: "保留学校首尾和完整研究证据，按讲述目的设计、组合或对照多种学术风格"
+  default_prompt: "用 $academic-ppt 将我的材料做成可编辑的学术报告。保留学校首尾页与校色联系，按研究问题设计适合的视觉风格，保留完整分析并逐页渲染检查。"
