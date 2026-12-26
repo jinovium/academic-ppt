@@ -57,12 +57,12 @@ def build_results_slide(prs, profile_id, page_num, ds, fig_matrix):
     """Hard Page 1 (Slides 2 & 3): Long two-line claim title + 6-panel matrix + 2 charts w/ errBars + table + analysis."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#FFFFFF')
-    title = '不同入水速度（v = 4–10 m/s）下二维楔体自由液面演化、测点压力峰值与整板法向合力响应对比'
+    title = '固定移速（c = 30 mm/ms）平板解析压力场在幅值减半与纵向半宽加倍条件下测点峰值与整板法向合力响应对比'
     hdr = h.resolve_header(profile_id, chapter_label='结果分析', page_title=title, tone='light', variant='auto')
     bx, by, bw, bh = h.draw_header(slide, hdr, '结果分析', title, title_kind='claim', notice=NOTICE, page_num=page_num)
 
     # Compact shared-condition ribbon
-    cond_txt = h.keep_units('统一条件：平板 600 × 360 mm  |  移动速度 c = 30 mm/ms  |  方案 A：P = 100 kPa, a = 50 mm  |  方案 B：P = 50 kPa, a = 100 mm  |  误差棒为合成重复性不确定度')
+    cond_txt = h.keep_units('模型条件：600 × 360 mm 平板解析压力场  |  固定移速 c = 30 mm/ms  |  方案 A：P = 100 kPa, a = 50 mm  |  方案 B：P = 50 kPa, a = 100 mm  |  误差棒为合成示例')
     h.add_textbox(slide, [bx, by, bw, 24], cond_txt, font='微软雅黑', pt=10.5, color='#2B4157',
                   fill_hex='#EDF4FA', line_hex='#C8D9E8', line_pt=0.6, pad=(8, 0, 8, 0), name='证据/results_cond')
     top = by + 30
@@ -112,17 +112,17 @@ def build_results_slide(prs, profile_id, page_num, ds, fig_matrix):
     an_h = rem_h - (an_top - top)
     h.add_rect(slide, [rx, an_top, 4, an_h], fill_hex='#004EA2', name='分析饰条')
     analysis = h.keep_units(
-        '关联分析：t = 10 ms 时方案 B 中心峰值减半（50 vs 100 kPa），但纵向宽度加倍抵消了峰值下降，整板合力仅低 0.07%；t = 2 ms 时方案 B 压力带更多落出板外，合力偏低 13.19%。\n'
-        '结论限定：单点压力峰值不能直接代表整板法向合力；本页数据为解析压力场构造，仅作页眉与图文联动演示。'
+        '关联分析：t = 10 ms 时方案 B 中心解析峰值减半（50 vs 100 kPa），但纵向半宽加倍使翼部展宽补偿，数值积分合力仅低 0.07%；t = 2 ms 时方案 B 压力带更多落出板外，合力偏低 13.19%。\n'
+        '来源与限定：压力场与测点值为闭式解析计算，合力为 1 mm 步长梯形数值积分，曲线误差棒为合成示例；单点峰值不能替代整板积分，非实测或求解器验证。'
     )
-    h.add_textbox(slide, [rx + 6, an_top, rw - 6, an_h], analysis, font='微软雅黑', pt=10.5, color='#1D2F40',
+    h.add_textbox(slide, [rx + 6, an_top, rw - 6, an_h], analysis, font='微软雅黑', pt=10.3, color='#1D2F40',
                   valign='middle', fill_hex='#F4F8FC', line_hex='#D2DFEB', line_pt=0.6, pad=(8, 4, 8, 4),
-                  line_spacing=1.18, name='证据/results_analysis',
+                  line_spacing=1.16, name='证据/results_analysis',
                   highlights=[('关联分析：', '#004EA2', True), ('仅低 0.07%', '#B84C08', True),
-                              ('偏低 13.19%', '#B84C08', True), ('结论限定：', '#98401D', True)])
+                              ('偏低 13.19%', '#B84C08', True), ('来源与限定：', '#98401D', True)])
     h.add_notes(slide,
-                [f'建议用时：50 秒。本页采用{hdr["name"]}（受控双行长标题变体），对比多时刻压力场、测点曲线与整板合力。'],
-                ['解析演示数据源 calibration_assets.py：600×360 mm 移动高斯脊压力场及合成不确定度，排版示例，非科研结果。'])
+                [f'建议用时：50 秒。本页采用{hdr["name"]}（受控双行长标题变体），对比固定移速平板解析压力场在幅值减半、半宽加倍时的测点响应与整板数值积分合力。'],
+                ['数据来源分三层：① 压力场与测点 M 为闭式解析计算；② 合力 F(t) 为 1 mm 复合梯形数值积分；③ 曲线误差棒为合成不确定度示例（用于检验 c:errBars）。排版示例，非科研结果。'])
     return slide
 
 
@@ -232,10 +232,10 @@ def build_method_slide(prs, profile_id, page_num, fig_geom):
 
 
 def build_literature_slide(prs, page_num):
-    """Slide 6: heu-reference + warm academic literature comparison matrix & research gap."""
+    """Slide 6: heu-reference + warm academic literature comparison matrix & research gap (layout demo)."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#FAF7F0')
-    title = '高速入水冲击建模代表性方法对照与研究切入点'
+    title = '移动载荷与冲击建模路线的四维对比（结构版式示意）'
     hdr = h.resolve_header('heu-reference', chapter_label='研究综述', page_title=title, tone='light', variant='auto')
     bx, by, bw, bh = h.draw_header(slide, hdr, '研究综述', title, title_kind='rubric', notice=NOTICE + '（文献条目为结构示意）', page_num=page_num)
 
@@ -243,12 +243,12 @@ def build_literature_slide(prs, page_num):
     card_h = 136
     cw = (bw - 28) / 3.0
     cards = [
-        ('#004EA2', '01 工程现象与测量痛点',
-         '入水初期喷溅射流薄、自由面剧烈翻转；单点压力传感器常受局部空泡与采样间隔影响，难以单独反推整板法向合力。'),
-        ('#008B9C', '02 现有数值方法共性瓶颈',
-         '网格法需加密追踪界面且对大变形易畸变；无网格粒子法（SPH）易捕捉飞溅，但粗间距核平滑会削平局部压力峰值。'),
-        ('#98401D', '03 本研究的核心切入问题',
-         '建立“局部测点峰值—压力场空间展宽—整板合力积分”统一量化口径，并分离离散截断与物理耗散的误差贡献。'),
+        ('#004EA2', '01 评价口径问题（示意）',
+         '移动冲击载荷兼具局部高峰与空间展宽；单点压力峰值难以独立代表整板合力，须联合考察时空分布。'),
+        ('#008B9C', '02 常见建模路线特点（示意）',
+         '解析方法便于复算但几何受限；网格法与粒子法各有界面追踪、离散耗散与算力代价权衡，须按真实问题验证。'),
+        ('#98401D', '03 本校准稿演示脉络',
+         '用可复算平板解析压力场演示图文联动与公式推导（第 2–5、7 页），并用合成趋势校准暗场与验证表版式（第 7–8 页）。'),
     ]
     for i, (accent, head, body_txt) in enumerate(cards):
         cx = bx + i * (cw + 14)
@@ -282,13 +282,13 @@ def build_literature_slide(prs, page_num):
     bot_h = (by + bh) - bot_top
     h.add_rect(slide, [bx, bot_top, 6, bot_h], fill_hex='#98401D', name='切入饰条')
     gap_txt = (
-        '共性缺口归纳 → 本研究切入路线：已有工作多将“测点压力峰值”与“整板合力”分开评估，且较少同时报告离散收敛误差与测量/重复性不确定度。'
-        '后续章节依次建立控制方程与积分基准（第 4–5 页）、分析离散核截断机理（第 7 页），并给出精度—代价收敛边界（第 8 页）。'
+        '版式结构说明 → 本校准稿内容衔接：正式报告应在此归纳真实文献的共同缺口并引出可检验问题。'
+        '本演示稿不虚构未执行的试验或求解器结论，后续页面严格区分解析场计算（第 2–5、7 页左）与合成趋势版式示例（第 7 页右、第 8 页）。'
     )
-    h.add_textbox(slide, [bx + 8, bot_top, bw - 8, bot_h], gap_txt, font='微软雅黑', pt=11.5, color='#23313E',
+    h.add_textbox(slide, [bx + 8, bot_top, bw - 8, bot_h], gap_txt, font='微软雅黑', pt=11.3, color='#23313E',
                   valign='middle', fill_hex='#EFE7D8', line_hex='#D4C5AA', line_pt=0.75, pad=(12, 4, 12, 4),
-                  line_spacing=1.22, name='研究切入结论',
-                  highlights=[('共性缺口归纳 → 本研究切入路线：', '#98401D', True)])
+                  line_spacing=1.2, name='研究切入结论',
+                  highlights=[('版式结构说明 → 本校准稿内容衔接：', '#98401D', True)])
     h.add_notes(slide,
                 ['建议用时：45 秒。本页演示学校模板参考式页眉搭配暖底卡片与四维文献对比矩阵，说明页眉统一不限制正文风格。'],
                 ['文献分类表为学术框架排版示意，非具体实测文献数据；排版示例，非科研结果。'])
@@ -296,126 +296,126 @@ def build_literature_slide(prs, page_num):
 
 
 def build_dark_mechanism_slide(prs, page_num, ds, fig_dark):
-    """Slide 7: formal-academic (tone='dark' w/ frosted logo plate) + dark-field mechanism & convergence."""
+    """Slide 7: formal-academic (tone='dark') + analytic A/B compensation figure + clearly labeled synthetic trend."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#071B32')
-    title = '粒子间距与核截断导致的峰值衰减机理及跨尺度收敛边界'
+    title = '移动压力场幅值—半宽补偿机理（解析场）与合成趋势暗场版式演示'
     hdr = h.resolve_header('formal-academic', chapter_label='机理分析', page_title=title, tone='dark', variant='auto')
-    bx, by, bw, bh = h.draw_header(slide, hdr, '机理分析', title, title_kind='rubric', notice=NOTICE, page_num=page_num)
+    bx, by, bw, bh = h.draw_header(slide, hdr, '机理分析', title, title_kind='rubric', notice=NOTICE + '（右图为合成趋势）', page_num=page_num)
 
     lw = round(bw * 0.515, 1)
     rw = bw - lw - 20
     rx = bx + lw + 20
 
-    # Left: dark-navy matched 2D delta-p + 1D kernel smoothing schematic
-    add_picture_fit(slide, fig_dark, [bx, by, lw, bh], name='图/暗场核平滑机理')
+    # Left: exact analytic 2D delta-p + 1D y=0 profile comparison of Case A vs Case B at t=10 ms
+    add_picture_fit(slide, fig_dark, [bx, by, lw, bh], name='图/暗场解析补偿机理')
 
-    # Right top: native editable dark XY chart with c:errBars
+    # Right top: native editable dark XY chart with synthetic trend & synthetic error bars
     ch_h = round(bh * 0.535, 1)
     s_conv = [
-        {'name': '标准核格式（相对误差）', 'x': ds['dx'], 'y': ds['err_std'], 'color': '#FF9F43', 'err': ds['err_std_u']},
-        {'name': '改进高阶核（相对误差）', 'x': ds['dx'], 'y': ds['err_imp'], 'color': '#5CE1E6', 'dash': 'dash', 'err': ds['err_imp_u']},
+        {'name': '合成基线趋势（示例）', 'x': ds['scale_s'], 'y': ds['trend_base'], 'color': '#FF9F43', 'err': ds['trend_base_u']},
+        {'name': '合成参照趋势（示例）', 'x': ds['scale_s'], 'y': ds['trend_alt'], 'color': '#5CE1E6', 'dash': 'dash', 'err': ds['trend_alt_u']},
     ]
     h.add_xy_chart(slide, [rx, by, rw, ch_h], s_conv,
-                   {'min': 0, 'max': 8.5, 'step': 2, 'label': '离散粒子间距 dx (mm)'},
-                   {'min': 0, 'max': 14, 'step': 2, 'grid': True, 'label': '峰值相对误差 (%)'},
-                   title='不同离散间距下的峰值相对误差（含不确定度误差棒）', dark=True, name='图表/暗场收敛曲线')
+                   {'min': 0, 'max': 8.5, 'step': 2, 'label': '合成无量纲尺度参数 s'},
+                   {'min': 0, 'max': 14, 'step': 2, 'grid': True, 'label': '合成偏差趋势 (%)'},
+                   title='合成参数衰减趋势与合成误差棒（暗场版式示例，非求解器）', dark=True, name='图表/暗场合成趋势')
 
-    # Right bottom: two dark translucent structured mechanism & competing-explanation cards
+    # Right bottom: two dark cards strictly separating analytic mechanism vs synthetic demo provenance
     c_top = by + ch_h + 14
     c_h = (bh - ch_h - 24) / 2.0
     m1 = h.keep_units(
-        '当离散间距 dx = 8 mm（约为特征半宽 a = 50 mm 的 16%）时，紧支核平滑使峰顶削平 −11.8 kPa，同时把能量横向展宽至翼部；'
-        '加密至 dx = 1 mm 后，改进核误差收敛至 0.42% ± 0.07%，较标准核降低 64.4%。'
+        '左图严格按解析公式计算（t = 10 ms）：方案 A 与 B 在 |x − x_c| = 48.1 mm 处等压；'
+        '核心区 B 峰值比 A 低 50 kPa，而翼部（|x − x_c| > 48.1 mm）B 持续高于 A，整板积分合力由此接近（1.8198 vs 1.8211 kN）。'
     )
     m2 = h.keep_units(
-        '需排除两类替代解释：① 时间欠采样导致的漏峰（通过加密输出步长分离）；② 物理黏性耗散（本解析基准无黏）。'
-        '当前判据仅适用于单峰光滑冲击波阵面，含气泡夹带或二次破碎时需另行校核局部色散。'
+        '本页严格区分两类材料：① 左图为闭式解析压差与剖面；② 右上曲线及误差棒为手工合成趋势，仅用于校准暗场图表配色与 c:errBars 校验。'
+        '未执行任何真实核算法求解，不构成核截断因果证明或求解器验证。'
     )
     for idx, (accent, head, body_txt) in enumerate([
-        ('#5CE1E6', '01 因果证据：核截断削峰与翼部展宽补偿', m1),
-        ('#FF9F43', '02 竞争解释与适用边界', m2),
+        ('#5CE1E6', '01 解析可复算机理：峰顶降幅与翼部展宽的积分补偿', m1),
+        ('#FF9F43', '02 证据来源界定与演示边界（非真实算法验证）', m2),
     ]):
         y = c_top + idx * (c_h + 10)
         h.add_rect(slide, [rx, y, rw, c_h], fill_hex='#0E2B49', line_hex='#2C5074', line_pt=0.8, name=f'暗场卡片/{idx+1}')
         h.add_rect(slide, [rx, y, 4, c_h], fill_hex=accent, name=f'暗场饰条/{idx+1}')
-        h.add_textbox(slide, [rx + 12, y + 6, rw - 20, 22], head, font='微软雅黑', pt=12,
+        h.add_textbox(slide, [rx + 12, y + 6, rw - 20, 22], head, font='微软雅黑', pt=11.8,
                       color=accent, bold=True, pad=(0, 0, 0, 0), name=f'暗场小标题/{idx+1}')
-        h.add_textbox(slide, [rx + 12, y + 29, rw - 20, c_h - 34], body_txt, font='微软雅黑', pt=10.8,
+        h.add_textbox(slide, [rx + 12, y + 29, rw - 20, c_h - 34], body_txt, font='微软雅黑', pt=10.5,
                       color='#E6F1FC', valign='top', pad=(0, 1, 0, 1), line_spacing=1.18, name=f'暗场正文/{idx+1}')
     h.add_notes(slide,
-                ['建议用时：45 秒。本页演示正式学术左齐式页眉的 dark 变体（浅底校标牌保真校标）搭配整页深海军蓝暗场机理构图。'],
-                ['暗场压差场与离散收敛序列均来自 calibration_assets.py 解析构造，排版示例，非科研结果。'])
+                ['建议用时：45 秒。左图展示 A/B 解析压力场的峰顶降幅与翼部展宽补偿（精确交点 48.1 mm），右上图以明确标注的合成趋势演示暗场图表与误差棒。'],
+                ['左图来自闭式解析函数 p(x,y,t)；右上曲线与误差棒为 calibration_assets.py 合成趋势数列，非真实求解器或核算法验证。排版示例，非科研结果。'])
     return slide
 
 
 def build_validation_slide(prs, page_num, ds):
-    """Slide 8: heu-reference (light) + local-dark left metric panel + right validation chart & matrix table."""
+    """Slide 8: heu-reference (light) + local-dark sidebar + synthetic validation trend & cost matrix (layout demo)."""
     slide = add_blank_slide(prs)
     h.set_slide_bg(slide, '#FFFFFF')
-    title = '基准算例离散收敛验证、误差分解与计算代价权衡'
+    title = '验证与误差页版式校准：合成衰减趋势、误差口径与代价矩阵示例'
     hdr = h.resolve_header('heu-reference', chapter_label='验证与误差', page_title=title, tone='light', variant='auto')
-    bx, by, bw, bh = h.draw_header(slide, hdr, '验证与误差', title, title_kind='rubric', notice=NOTICE, page_num=page_num)
+    bx, by, bw, bh = h.draw_header(slide, hdr, '验证与误差', title, title_kind='rubric', notice=NOTICE + '（全页数值为合成趋势）', page_num=page_num)
 
-    # Left local-dark sidebar inside light canvas (28% width)
+    # Left local-dark sidebar inside light canvas (28.5% width)
     sw = round(bw * 0.285, 1)
     rw = bw - sw - 20
     rx = bx + sw + 20
     h.add_rect(slide, [bx, by, sw, bh], fill_hex='#0C2D52', rounded=True, name='局部深底栏')
-    h.add_textbox(slide, [bx + 16, by + 16, sw - 32, 24], '核心验证指标（dx = 1.0 mm）',
-                  font='微软雅黑', pt=12.5, color='#8FDDF6', bold=True, pad=(0, 0, 0, 0), name='侧栏标题')
+    h.add_textbox(slide, [bx + 16, by + 16, sw - 32, 24], '合成参照读数示例（尺度 s = 1.0）',
+                  font='微软雅黑', pt=12, color='#8FDDF6', bold=True, pad=(0, 0, 0, 0), name='侧栏标题')
     h.add_textbox(slide, [bx + 16, by + 44, sw - 32, 48], '0.42% ± 0.07%',
                   font='Bahnschrift', pt=28, color='#FFFFFF', bold=True, pad=(0, 0, 0, 0), name='大数指标/误差')
-    h.add_textbox(slide, [bx + 16, by + 94, sw - 32, 42], h.keep_units('改进核峰值相对误差，较标准核 1.18% 下降 64.4%（同耗时 24 h）'),
-                  font='微软雅黑', pt=10.8, color='#D9ECFA', valign='top', pad=(0, 0, 0, 0), line_spacing=1.18, name='指标限定/1')
+    h.add_textbox(slide, [bx + 16, by + 94, sw - 32, 42], h.keep_units('相对合成基线 1.18% 差 −64.4%（演示定量限定写法，非实测精度）'),
+                  font='微软雅黑', pt=10.5, color='#D9ECFA', valign='top', pad=(0, 0, 0, 0), line_spacing=1.18, name='指标限定/1')
     h.add_rule(slide, bx + 16, by + 148, bx + sw - 16, by + 148, 0.8, '#2C5680', name='侧栏分隔1')
 
-    h.add_textbox(slide, [bx + 16, by + 160, sw - 32, 24], '误差定义与收敛阶',
+    h.add_textbox(slide, [bx + 16, by + 160, sw - 32, 24], '误差口径与数据性质说明',
                   font='微软雅黑', pt=12, color='#8FDDF6', bold=True, pad=(0, 0, 0, 0), name='侧栏小节2')
     err_def = h.keep_units(
-        '相对误差：ε = |p_num − p_ref| / p_ref × 100%\n基准分母为解析峰顶 p_ref = 100 kPa。\n\n'
-        '表观收敛阶：\n• 标准核格式：O(dx^1.10)\n• 改进高阶核：O(dx^1.33)\n\n'
-        '工程推荐平衡点：dx = 2.0 mm（误差 1.05%，耗时 5.8 h，较 0.5 mm 节省 94% 算力）。'
+        '标准相对误差口径：\nε = |x − x_ref| / |x_ref| × 100%\n\n'
+        '数据性质声明：\n本页曲线、误差棒与耗时均为手工构造的合成趋势数列，仅用于校准“局部深栏 + 收敛图 + 矩阵表”排版结构。\n\n'
+        '不代表任何实际求解器的收敛阶、改进精度或工程选参推荐。'
     )
-    h.add_textbox(slide, [bx + 16, by + 188, sw - 32, 225], err_def, font='微软雅黑', pt=10.8,
-                  color='#EAF4FD', valign='top', pad=(0, 0, 0, 0), line_spacing=1.22, name='误差口径说明')
+    h.add_textbox(slide, [bx + 16, by + 188, sw - 32, 225], err_def, font='微软雅黑', pt=10.5,
+                  color='#EAF4FD', valign='top', pad=(0, 0, 0, 0), line_spacing=1.2, name='误差口径说明')
     h.add_rule(slide, bx + 16, by + 426, bx + sw - 16, by + 426, 0.8, '#2C5680', name='侧栏分隔2')
 
-    h.add_textbox(slide, [bx + 16, by + 438, sw - 32, 24], '失效边界与未覆盖工况',
+    h.add_textbox(slide, [bx + 16, by + 438, sw - 32, 24], '真实算法验证前置条件',
                   font='微软雅黑', pt=12, color='#FFB86C', bold=True, pad=(0, 0, 0, 0), name='侧栏小节3')
-    fail_txt = h.keep_units('dx = 8 mm 时局部峰值低估达 11.8%，不可用于极值载荷校核；当前基准不含三维端效应与气垫可压缩性。')
-    h.add_textbox(slide, [bx + 16, by + 464, sw - 32, bh - 476], fail_txt, font='微软雅黑', pt=10.8,
+    fail_txt = h.keep_units('真实报告作出精度或参数推荐前，须接入可复现求解器输出、独立解析或试验基准、误差分母及失败工况。')
+    h.add_textbox(slide, [bx + 16, by + 464, sw - 32, bh - 476], fail_txt, font='微软雅黑', pt=10.5,
                   color='#FFE5C8', valign='top', pad=(0, 0, 0, 0), line_spacing=1.2, name='失效边界说明')
 
-    # Right top: native editable XY validation & error curve with error bars
+    # Right top: native editable XY synthetic trend chart with error bars
     ch_h = round(bh * 0.54, 1)
     s_val = [
-        {'name': '标准核格式 ε_std (%)', 'x': ds['dx'], 'y': ds['err_std'], 'color': '#B84C08', 'err': ds['err_std_u']},
-        {'name': '改进高阶核 ε_imp (%)', 'x': ds['dx'], 'y': ds['err_imp'], 'color': '#004EA2', 'dash': 'dash', 'err': ds['err_imp_u']},
+        {'name': '合成基线趋势 (%)', 'x': ds['scale_s'], 'y': ds['trend_base'], 'color': '#B84C08', 'err': ds['trend_base_u']},
+        {'name': '合成参照趋势 (%)', 'x': ds['scale_s'], 'y': ds['trend_alt'], 'color': '#004EA2', 'dash': 'dash', 'err': ds['trend_alt_u']},
     ]
     h.add_xy_chart(slide, [rx, by, rw, ch_h], s_val,
-                   {'min': 0, 'max': 8.5, 'step': 1.0, 'fmt': '0.0', 'label': '离散粒子间距 dx (mm)'},
-                   {'min': 0, 'max': 14, 'step': 2, 'grid': True, 'label': '峰值相对误差 ε (%)'},
-                   title='基准算例离散收敛曲线与重复性误差棒（基准 p_ref = 100 kPa）', name='图表/收敛验证')
+                   {'min': 0, 'max': 8.5, 'step': 1.0, 'fmt': '0.0', 'label': '合成无量纲尺度参数 s'},
+                   {'min': 0, 'max': 14, 'step': 2, 'grid': True, 'label': '合成偏差趋势 (%)'},
+                   title='合成参数衰减趋势与合成误差棒（验证页图表版式示例，非实算验证）', name='图表/合成验证趋势')
 
-    # Right bottom: native sensitivity & cost tradeoff matrix table
+    # Right bottom: native sensitivity & cost matrix table (honestly labeled synthetic demo)
     tb_top = by + ch_h + 12
     tb_h = (by + bh) - tb_top
-    h.add_textbox(slide, [rx, tb_top, rw, 24], '多尺度工况敏感性与计算代价矩阵（均以 p_ref = 100 kPa 为基准）',
-                  font='微软雅黑', pt=12, color='#004EA2', bold=True, fill_hex='#EBF3FA', pad=(8, 0, 8, 0), name='局部标题/误差表')
-    v_rows = [['离散间距 dx (mm)', '标准核误差 (%)', '改进核误差 (%)', '相对降幅', '单工况耗时 (h)', '工程适用判据']]
-    verdicts = ['仅作定性趋势，极值不可用', '粗筛参数，峰值仍偏低', '推荐平衡点（误差≈1%）', '高精度校核基准', '收敛渐近参照（代价过高）']
-    for dx, es, ei, eu_s, eu_i, ch_cost, vd in zip(ds['dx'], ds['err_std'], ds['err_imp'], ds['err_std_u'], ds['err_imp_u'], ds['cost_h'], verdicts):
+    h.add_textbox(slide, [rx, tb_top, rw, 24], '合成参数敏感性与耗时矩阵结构示例（全部数列为合成演示，非工程推荐）',
+                  font='微软雅黑', pt=11.8, color='#004EA2', bold=True, fill_hex='#EBF3FA', pad=(8, 0, 8, 0), name='局部标题/误差表')
+    v_rows = [['合成尺度 s', '合成基线 (%)', '合成参照 (%)', '相对差值', '合成耗时 (h)', '版式判据占位示例（非推荐）']]
+    verdicts = ['示意：粗尺度高偏差区', '示意：过渡尺度区间', '示意：中间高亮对照行', '示意：细尺度低偏差区', '示意：极细尺度高耗时区']
+    for sc, es, ei, eu_s, eu_i, ch_cost, vd in zip(ds['scale_s'], ds['trend_base'], ds['trend_alt'], ds['trend_base_u'], ds['trend_alt_u'], ds['cost_h'], verdicts):
         drop = (es - ei) / es * 100.0
-        v_rows.append([f'{dx:.1f}', f'{es:.2f} ± {eu_s:.2f}', f'{ei:.2f} ± {eu_i:.2f}',
+        v_rows.append([f'{sc:.1f}', f'{es:.2f} ± {eu_s:.2f}', f'{ei:.2f} ± {eu_i:.2f}',
                        f'−{drop:.1f}%', f'{ch_cost:.2f}', vd])
-    h.add_table(slide, [rx, tb_top + 26, rw, tb_h - 26], [1.1, 1.25, 1.25, 0.9, 1.0, 2.0], v_rows,
-                style='tinted', font='微软雅黑', pt=10.5, head_pt=10.8,
+    h.add_table(slide, [rx, tb_top + 26, rw, tb_h - 26], [1.0, 1.25, 1.25, 0.9, 1.0, 2.1], v_rows,
+                style='tinted', font='微软雅黑', pt=10.5, head_pt=10.6,
                 align_cols=['center', 'center', 'center', 'center', 'center', 'left'],
-                highlight_cells={(3, 0), (3, 2), (3, 5)}, name='表/敏感性误差矩阵')
+                highlight_cells={(3, 0), (3, 2), (3, 5)}, name='表/合成敏感性矩阵')
     h.add_notes(slide,
-                ['建议用时：45 秒。本页演示学校模板参考式页眉搭配“左局部深底关键指标栏 + 右浅底收敛曲线与敏感性表”的非对称分区构图。'],
-                ['收敛误差与耗时数据均为 calibration_assets.py 合成校准序列，排版示例，非科研结果。'])
+                ['建议用时：45 秒。本页演示学校模板参考式页眉搭配左局部深底栏与右验证图表/矩阵表的非对称构图；全页数列为明确标注的合成趋势。'],
+                ['全页曲线、误差棒与耗时均为 calibration_assets.py 合成数列，仅用于演示验证页版式与误差口径写法，非真实算法收敛验证或工程推荐。排版示例，非科研结果。'])
     return slide
 
 
@@ -432,10 +432,10 @@ def build_roadmap_slide(prs, page_num):
     h.add_textbox(slide, [bx, by, bw, 24], '01 核心创新点与证据边界对应表（具体问题 → 方法改动 → 对应证据 → 剩余局限）',
                   font='微软雅黑', pt=12, color='#004EA2', bold=True, fill_hex='#EBF3FA', pad=(8, 0, 8, 0), name='局部标题/贡献矩阵')
     c_rows = [
-        ['具体科学/工程问题', '本研究方法改动', '对应证据位置与指标', '明确局限与外推边界'],
-        ['单点测压峰值无法独立反映整板法向冲击合力', '建立“压力场分布—测点时程—面积分合力”联合评价框架', '第 2–3 页：t = 10 ms 峰值减半而合力仅差 0.07%', '当前解析演示场忽略板面弹性回弹与二次空化'],
-        ['粗粒子间距下核截断导致压力峰值系统性低估', '引入近壁高阶核修正并同步监控翼部展宽守恒性', '第 7–8 页：dx = 1 mm 误差由 1.18% 降至 0.42%', '仅在单峰光滑冲击前沿验证，破碎飞溅区待补测'],
-        ['跨方案对比常因不确定度口径缺失导致误判', '将误差棒语义（类型、方向、正负值）与结论型标题纳入核对', '第 2、7、8 页曲线误差棒与跨页证据校验脚本', '自动核对不替代独立试验基准与原始数据复算'],
+        ['校准问题与展示目标', '本仓库实现与版式设计', '对应页面与可复核证据', '数据属性与明确局限'],
+        ['单点测压峰值不能独立反映整板法向冲击合力', '构建平板解析压力场 + 1 mm 复合梯形积分联合演示', '第 2–5、7 页左：t = 10 ms 峰减半而合力差 −0.07%', '闭式解析与数值积分，不含真实流固耦合或空化'],
+        ['验证页与暗场页需严格区分解析值与合成趋势', '暗场左图用真实 A/B 解析差场，右图及第 8 页标明合成', '第 7 页右与第 8 页合成趋势图、误差口径与矩阵表', '未执行真实核算法求解，不构成精度或工程推荐'],
+        ['长章名/长题名溢出与跨版不确定度漏检风险', 'JS/Python 双路径两阶段行高适配 + 误差棒与结论标题校验', 'compare_evidence.py 与 JS/Python 边界回归渲染', '自动核对不替代人工复核原始来源与实际投影观感'],
     ]
     h.add_table(slide, [bx, by + 26, bw, up_h - 26], [1.55, 1.75, 1.75, 1.75], c_rows,
                 style='three', font='微软雅黑', pt=10.6, head_pt=11,
@@ -450,7 +450,7 @@ def build_roadmap_slide(prs, page_num):
 
     stages = [
         ('#004EA2', '阶段一 · 解析基准定标', '完成控制方程、积分口径与误差定义冻结；输出闭式解校验集。'),
-        ('#0070C0', '阶段二 · 数值敏感性扫描', '开展粒子间距与核修正多尺度扫描；锁定工程精度—代价拐点。'),
+        ('#0070C0', '阶段二 · 页眉与版式校准', '完成两套页眉双路径适配、误差棒校验回归与六类正文版式定型。'),
         ('#008B9C', '阶段三 · 水池试验独立对照', '接入落体/拖曳水池高速摄像与压力阵列，校核喷溅高度与合力。'),
         ('#98401D', '阶段四 · 不确定度与结题', '量化试验—计算综合偏差，界定外推边界并形成论文与答辩稿。'),
     ]
@@ -474,10 +474,10 @@ def build_roadmap_slide(prs, page_num):
     mt_h = (by + bh) - mt_top
     m_rows = [
         ['阶段', '前置依赖', '阶段交付成果', '可检验判据 / 通过条件', '当前状态'],
-        ['阶段一', '问题定义与几何口径冻结', '闭式压力场与合力积分脚本', '积分误差 < 0.05%，单位量纲闭环', '演示已完成'],
-        ['阶段二', '阶段一基准通过', '五级离散收敛表与误差棒曲线', '推荐分辨率相对误差 ≤ 1.5%', '演示已完成'],
-        ['阶段三', '阶段二参数窗与传感器标定', '多工况试验—仿真同步对照集', '自由面形态与合力峰值偏差可解释', '拟开展'],
-        ['阶段四', '阶段三独立试验校核完成', '完整不确定度预算与局限清单', '失败工况与适用域完整入档', '计划中'],
+        ['阶段一', '问题定义与几何口径冻结', '闭式压力场与合力积分脚本', '积分误差 < 0.05%，单位量纲闭环', '解析演示已完成'],
+        ['阶段二', '阶段一基准与规范冻结', '两套页眉双路径适配与合成版式示例', '长章名/长题名零静默溢出、误差棒回归全过', '版式校准已完成'],
+        ['阶段三', '接入真实课题求解器与试验', '多工况数值计算与试验同步对照集', '自由面形态、测点压力与合力偏差可独立复核', '待真实数据接入'],
+        ['阶段四', '阶段三独立试验校核完成', '完整不确定度预算与局限清单', '失败工况、敏感性与适用域完整入档', '计划中'],
     ]
     h.add_table(slide, [bx, mt_top, bw, mt_h], [0.75, 1.6, 1.75, 1.9, 0.85], m_rows,
                 style='tinted', font='微软雅黑', pt=10.2, head_pt=10.5,
@@ -506,7 +506,7 @@ def update_cover_fields(cover_slide, fields):
             node.text = text
 
 
-def build_deck(output_pptx: Path, fields_json: Path, fig_dir: Path):
+def build_deck(output_pptx: Path, fields_json: Path, fig_dir: Path, font: str = None):
     output_pptx = output_pptx.resolve()
     fields_json = fields_json.resolve()
     fig_dir = fig_dir.resolve()
@@ -514,6 +514,9 @@ def build_deck(output_pptx: Path, fields_json: Path, fig_dir: Path):
     fields_json.parent.mkdir(parents=True, exist_ok=True)
     fig_dir.mkdir(parents=True, exist_ok=True)
 
+    font_info = ca.configure_cjk_font(preferred=font)
+    print(f'FONT_CHECK: selected={font_info["selectedFont"]} ({font_info["fontPath"]}), '
+          f'checked={font_info["checkedChars"]} chars, missing={len(font_info["missingChars"])}')
     ds = ca.compute_dataset()
     fig_matrix = ca.render_field_matrix(fig_dir)
     fig_geom = ca.render_geometry_figure(fig_dir)
@@ -553,8 +556,9 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT / 'out' / 'header-body-calibration.pptx')
     parser.add_argument('--fields', type=Path, default=ROOT / 'out' / 'calibration-fields.json')
     parser.add_argument('--fig-dir', type=Path, default=ROOT / 'out' / 'figs')
+    parser.add_argument('--font', default=None, help='显式指定中文绘图字体名称或 .ttf/.otf/.ttc 文件路径')
     args = parser.parse_args()
-    build_deck(args.output, args.fields, args.fig_dir)
+    build_deck(args.output, args.fields, args.fig_dir, font=args.font)
 
 
 if __name__ == '__main__':

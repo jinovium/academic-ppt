@@ -1,17 +1,120 @@
-"""Analytical demonstration data and crisp figures for the calibration deck.
-All numbers come from closed-form analytic expressions (demo only, not measured data).
+"""Calibration demonstration datasets and publication-grade figures.
+Data provenance is strictly separated into three categories (none are experimental/solver runs):
+  1. analytic_field: closed-form moving Gaussian-ridge pressure field & probe M readings;
+  2. numeric_quadrature: 2D composite trapezoidal force integral (dx = dy = 1 mm) of the analytic field;
+  3. synthetic_demo: hand-crafted uncertainty bounds, decay trends and runtime arrays solely for layout calibration.
 """
+import os
+import warnings
 from pathlib import Path
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
+from matplotlib import font_manager as fm
+from matplotlib.ft2font import FT2Font
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle, FancyArrowPatch
+from matplotlib.patches import Rectangle
 
-plt.rcParams['font.sans-serif'] = ['Microsoft YaHei', 'SimHei', 'DejaVu Sans']
-plt.rcParams['axes.unicode_minus'] = False
+CJK_FONT_CANDIDATES = [
+    'Microsoft YaHei', 'SimHei', 'PingFang SC', 'Hiragino Sans GB',
+    'Noto Sans CJK SC', 'Noto Sans CJK JP', 'Noto Serif CJK SC',
+    'Source Han Sans SC', 'Source Han Serif SC',
+    'WenQuanYi Micro Hei', 'WenQuanYi Zen Hei', 'Droid Sans Fallback', 'SimSun', 'STHeiti',
+]
 
-# Analytic moving-ridge pressure field on a 600 mm x 360 mm plate (x in [0,600], y in [-180,180])
+FIGURE_REQUIRED_CHARS = (
+    '方案局部放大表面压力黑点虚框为区中心测点移动方向纵向坐标平板长横向宽时的峰线与积分域示意'
+    '差场核心削减翼部展宽补偿沿线剖析相对距离压力幅值减半两侧正负Δ−≤×·'
+)
+
+_FONT_REPORT = None
+
+
+def _font_charmap(font_path: str) -> set:
+    try:
+        return set(FT2Font(font_path).get_charmap().keys())
+    except Exception:
+        return set()
+
+
+def configure_cjk_font(preferred: str = None, required_text: str = FIGURE_REQUIRED_CHARS) -> dict:
+    """Resolve a real installed CJK font (or explicit path/name) and verify full glyph coverage."""
+    global _FONT_REPORT
+    req = {ch for ch in required_text if not ch.isspace()}
+    pref = preferred or os.environ.get('ACADEMIC_PPT_CJK_FONT')
+    candidates = []
+    if pref:
+        p = Path(pref)
+        if p.is_file():
+            fm.fontManager.addfont(str(p))
+            prop = fm.FontProperties(fname=str(p))
+            candidates.append((prop.get_name(), str(p)))
+        else:
+            matches = [f for f in fm.fontManager.ttflist if f.name.lower() == pref.lower()]
+            if not matches:
+                raise RuntimeError(f'指定的中文字体不可用：{pref}。请传入有效字体名或 .ttf/.otf/.ttc 路径。')
+            candidates.append((matches[0].name, matches[0].fname))
+    by_name = {}
+    for entry in fm.fontManager.ttflist:
+        by_name.setdefault(entry.name, entry.fname)
+    for name in CJK_FONT_CANDIDATES:
+        if name in by_name:
+            candidates.append((name, by_name[name]))
+    # Cross-platform fallback scan: any installed font covering common Chinese characters
+    if not candidates:
+        for entry in fm.fontManager.ttflist:
+            cmap = _font_charmap(entry.fname)
+            if {ord('中'), ord('文'), ord('压'), ord('力')}.issubset(cmap):
+                candidates.append((entry.name, entry.fname))
+                break
+    if not candidates:
+        raise RuntimeError(
+            '未检测到可用的中文绘图字体（已检查 Windows/macOS/Linux 常见 CJK 字体及系统全量字库）。'
+            '请安装中文字体（如 Linux 下 fonts-noto-cjk）或通过 --font 指定 .ttf/.otf 路径后重试。'
+        )
+    fallback_path = by_name.get('DejaVu Sans')
+    fallback_cmap = _font_charmap(fallback_path) if fallback_path else set()
+    chosen = None
+    best_missing = None
+    for name, fpath in candidates:
+        cmap = _font_charmap(fpath) | fallback_cmap
+        missing = sorted(ch for ch in req if ord(ch) not in cmap)
+        if not missing:
+            chosen = (name, fpath, [])
+            break
+        if best_missing is None or len(missing) < len(best_missing[2]):
+            best_missing = (name, fpath, missing)
+    if chosen is None:
+        name, fpath, missing = best_missing
+        raise RuntimeError(
+            f'候选字体 {name} ({fpath}) + DejaVu Sans 仍缺失 {len(missing)} 个所需字符：{"".join(missing[:20])}。'
+            '请通过 --font 指定完整覆盖中文与数学符号的字体。'
+        )
+    name, fpath, missing = chosen
+    chain = [name, 'DejaVu Sans']
+    plt.rcParams['font.family'] = 'sans-serif'
+    plt.rcParams['font.sans-serif'] = chain
+    plt.rcParams['axes.unicode_minus'] = False
+    _FONT_REPORT = {
+        'selectedFont': name, 'fontPath': fpath, 'fallbackChain': chain,
+        'checkedChars': len(req), 'missingChars': missing,
+    }
+    return _FONT_REPORT
+
+
+def _save_checked(fig, path: Path, **kwargs):
+    if _FONT_REPORT is None:
+        configure_cjk_font()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        fig.savefig(path, **kwargs)
+    plt.close(fig)
+    glyph_warns = [str(w.message) for w in caught if 'missing from font' in str(w.message).lower() or 'glyph' in str(w.message).lower()]
+    if glyph_warns:
+        raise RuntimeError(f'绘图 {path.name} 检测到缺字警告（拒绝静默输出）：' + '; '.join(glyph_warns[:3]))
+
+
+# 1. Analytic moving-ridge pressure field on a 600 mm x 360 mm flat plate (x in [0,600], y in [-180,180])
 # p(x,y,t) = P * exp(-((x - x_c)/a)^2 - (y/b)^2), x_c(y,t) = c*t - y^2 / ell
 CASES = {
     'A': {'P': 100.0, 'a': 50.0, 'b': 120.0, 'ell': 200.0, 'c': 30.0, 'color': '#004EA2'},
@@ -53,18 +156,24 @@ def compute_dataset():
         pa, pb = float(pressure_field(300.0, 0.0, t, 'A')), float(pressure_field(300.0, 0.0, t, 'B'))
         rel = 100.0 * (fb - fa) / fa
         summary.append({'t': t, 'pA': pa, 'pB': pb, 'FA': fa, 'FB': fb, 'relF': rel})
-    # Convergence study (dx in mm -> relative L2 error % and runtime cost)
-    dx_vals = [8.0, 4.0, 2.0, 1.0, 0.5]
-    err_std = [11.8, 5.4, 2.5, 1.18, 0.56]
-    err_imp = [7.6, 2.8, 1.05, 0.42, 0.19]
-    err_std_u = [1.1, 0.55, 0.28, 0.14, 0.08]
-    err_imp_u = [0.75, 0.32, 0.14, 0.07, 0.04]
+    # 3. Synthetic demo arrays (NOT from any numerical solver or physical experiment)
+    # Used strictly to demonstrate native c:errBars charts & validation-layout tables.
+    scale_s = [8.0, 4.0, 2.0, 1.0, 0.5]
+    trend_base = [11.8, 5.4, 2.5, 1.18, 0.56]
+    trend_alt = [7.6, 2.8, 1.05, 0.42, 0.19]
+    trend_base_u = [1.1, 0.55, 0.28, 0.14, 0.08]
+    trend_alt_u = [0.75, 0.32, 0.14, 0.07, 0.04]
     cost_h = [0.35, 1.4, 5.8, 24.0, 96.0]
     return {
         't': t_series, 'pM_A': pM_A, 'pM_B': pM_B, 'err_pA': err_pA, 'err_pB': err_pB,
         'F_A': F_A, 'F_B': F_B, 'err_FA': err_FA, 'err_FB': err_FB, 'summary': summary,
-        'dx': dx_vals, 'err_std': err_std, 'err_imp': err_imp,
-        'err_std_u': err_std_u, 'err_imp_u': err_imp_u, 'cost_h': cost_h,
+        'scale_s': scale_s, 'trend_base': trend_base, 'trend_alt': trend_alt,
+        'trend_base_u': trend_base_u, 'trend_alt_u': trend_alt_u, 'cost_h': cost_h,
+        'provenance': {
+            'analytic_field': '闭式解析函数 p(x,y,t) 及中心测点 M(300, 0) mm 精确值（固定移速 c = 30 mm/ms）',
+            'numeric_quadrature': '基于上述解析场在 [0,600]×[−180,180] mm 上以 1 mm 步长复合梯形数值积分所得合力 F(t)',
+            'synthetic_demo': '手工构造的合成不确定度误差棒、衰减趋势数列与耗时示例，仅作版式与校验器演示，非求解器计算或试验验证',
+        },
     }
 
 
@@ -127,8 +236,7 @@ def render_field_matrix(out_dir: Path) -> Path:
     cb.set_ticks([0, 25, 50, 75, 100])
     cb.ax.tick_params(labelsize=7.5)
     cb.set_label('表面压力 p (kPa)  [黑点 M(300, 0) mm；虚框为 t = 2 ms 放大区]', fontsize=7.8, color='#233445', labelpad=2)
-    fig.savefig(path, dpi=260, facecolor='white')
-    plt.close(fig)
+    _save_checked(fig, path, dpi=260, facecolor='white')
     return path
 
 
@@ -165,22 +273,20 @@ def render_geometry_figure(out_dir: Path) -> Path:
     cb.set_label('p (kPa)', fontsize=8, color='#1A2B3C')
     cb.ax.tick_params(labelsize=7.5)
     fig.tight_layout(pad=0.6)
-    fig.savefig(path, dpi=260, facecolor='white')
-    plt.close(fig)
+    _save_checked(fig, path, dpi=260, facecolor='white')
     return path
 
 
 def render_dark_mechanism_figure(out_dir: Path) -> Path:
-    """Dark-navy (#071B32) cross-scale mechanism comparison: coarse vs fine spacing kernel attenuation."""
+    """Dark-navy (#071B32) analytic comparison of Case A vs Case B at t = 10 ms (peak deficit vs wing compensation)."""
     path = out_dir / 'fig_dark_mechanism.png'
-    x = np.linspace(-180, 180, 400)
-    exact = 100.0 * np.exp(-(x / 50.0) ** 2)
-    coarse = 88.2 * np.exp(-(x / 56.5) ** 2)
-    fine = 98.8 * np.exp(-(x / 50.6) ** 2)
+    u = np.linspace(-180, 180, 400)
+    pA_1d = 100.0 * np.exp(-(u / 50.0) ** 2)
+    pB_1d = 50.0 * np.exp(-(u / 100.0) ** 2)
 
     fig = plt.figure(figsize=(5.9, 4.55), dpi=260, facecolor='#071B32')
     gs = fig.add_gridspec(2, 1, height_ratios=[1.12, 1.0], hspace=0.46, left=0.13, right=0.89, top=0.91, bottom=0.11)
-    # Top: 2D dark-backed pressure crest strip showing spatial truncation
+    # Top: exact analytic 2D difference field Delta p = p_A - p_B at t = 10 ms
     ax1 = fig.add_subplot(gs[0])
     ax1.set_facecolor('#0B2440')
     xs = np.linspace(0, 600, 300); ys = np.linspace(-180, 180, 150)
@@ -188,35 +294,34 @@ def render_dark_mechanism_figure(out_dir: Path) -> Path:
     Z = pressure_field(X, Y, 10.0, 'A') - pressure_field(X, Y, 10.0, 'B')
     im = ax1.imshow(Z, extent=[0, 600, -180, 180], origin='lower', cmap='coolwarm', vmin=-50, vmax=50, aspect='auto')
     ax1.axhline(0, color='#12263A', lw=0.75, ls='--', alpha=0.8)
-    ax1.add_patch(Rectangle((210, -70), 180, 140, fill=False, ec='#00B4D8', lw=1.5, ls='--'))
-    ax1.text(215, 92, '核平滑主衰减区（|x−x_c| ≤ 1.8a）', color='#EBF6FF', fontsize=7.8, fontweight='bold',
+    ax1.add_patch(Rectangle((252, -100), 96, 200, fill=False, ec='#00B4D8', lw=1.4, ls='--'))
+    ax1.text(200, 108, '正差核心区 |x−x_c| < 48.1 mm（p_A > p_B）', color='#EBF6FF', fontsize=7.6, fontweight='bold',
              bbox=dict(boxstyle='round,pad=0.22', fc='#071B32', ec='#5CE1E6', lw=0.8, alpha=0.92))
-    ax1.set_title('t = 10 ms 压力差场 Δp = p_A − p_B (kPa) 与核截断作用区', color='#F0F6FC', fontsize=9.2, fontweight='bold', pad=6)
+    ax1.set_title('t = 10 ms 解析压差场 Δp = p_A − p_B (kPa)：中心正差与两侧负差', color='#F0F6FC', fontsize=9.0, fontweight='bold', pad=6)
     ax1.set_ylabel('y (mm)', color='#C8DDF0', fontsize=8); ax1.set_xlabel('x (mm)', color='#C8DDF0', fontsize=7.8, labelpad=2)
     ax1.tick_params(colors='#C8DDF0', labelsize=7.4)
     for sp in ax1.spines.values(): sp.set_edgecolor('#365573')
     cb = fig.colorbar(im, ax=ax1, pad=0.025, fraction=0.045)
     cb.ax.tick_params(colors='#C8DDF0', labelsize=7); cb.set_label('Δp (kPa)', color='#C8DDF0', fontsize=7.5, labelpad=4)
 
-    # Bottom: 1D cross-section kernel smoothing mechanism
+    # Bottom: exact analytic 1D centerline profiles along y = 0 at t = 10 ms
     ax2 = fig.add_subplot(gs[1])
     ax2.set_facecolor('#0B2440')
-    ax2.plot(x, exact, color='#F3F8FD', lw=2.0, label='解析峰脊（基准）')
-    ax2.plot(x, fine, color='#5CE1E6', lw=2.0, ls='--', label='细间距 dx = 1 mm（衰减 −1.2%）')
-    ax2.plot(x, coarse, color='#FF9F43', lw=2.0, ls='-.', label='粗间距 dx = 8 mm（衰减 −11.8%）')
-    ax2.fill_between(x, coarse, exact, where=(exact > coarse), color='#FF9F43', alpha=0.24)
-    ax2.annotate('峰值削平\nΔp_max = −11.8 kPa', xy=(-6, 88.2), xytext=(-148, 72),
-                 color='#FFD2A0', fontsize=7.6, fontweight='bold',
+    ax2.plot(u, pA_1d, color='#F3F8FD', lw=2.0, label='方案 A：P = 100 kPa, a = 50 mm')
+    ax2.plot(u, pB_1d, color='#5CE1E6', lw=2.0, ls='--', label='方案 B：P = 50 kPa, a = 100 mm')
+    ax2.fill_between(u, pB_1d, pA_1d, where=(pA_1d >= pB_1d), color='#FF9F43', alpha=0.28, label='中心峰值差（p_A > p_B）')
+    ax2.fill_between(u, pA_1d, pB_1d, where=(pB_1d > pA_1d), color='#5CE1E6', alpha=0.26, label='两侧展宽补偿（p_B > p_A）')
+    ax2.annotate('峰顶降幅 −50 kPa\n(|x−x_c| < 48.1 mm)', xy=(0, 75), xytext=(-165, 74),
+                 color='#FFD2A0', fontsize=7.3, fontweight='bold',
                  bbox=dict(boxstyle='round,pad=0.2', fc='#0B2440', ec='#FF9F43', lw=0.7, alpha=0.9),
-                 arrowprops=dict(arrowstyle='->', color='#FFD2A0', lw=1.1))
-    ax2.set_title('沿中心线 y = 0 的离散核平滑与翼部展宽机理', color='#F0F6FC', fontsize=9.0, fontweight='bold', pad=4)
+                 arrowprops=dict(arrowstyle='->', color='#FFD2A0', lw=1.0))
+    ax2.set_title('沿中心线 y = 0 解析剖面：P·a 恒定下的峰值降幅与翼部展宽补偿', color='#F0F6FC', fontsize=8.8, fontweight='bold', pad=4)
     ax2.set_xlabel('相对峰线距离 x − x_c (mm)', color='#C8DDF0', fontsize=8)
     ax2.set_ylabel('压力 p (kPa)', color='#C8DDF0', fontsize=8)
-    ax2.set_xlim(-160, 160); ax2.set_ylim(0, 112)
+    ax2.set_xlim(-175, 175); ax2.set_ylim(0, 114)
     ax2.grid(color='#23425E', lw=0.6, alpha=0.8)
     ax2.tick_params(colors='#C8DDF0', labelsize=7.5)
     for sp in ax2.spines.values(): sp.set_edgecolor('#365573')
-    leg = ax2.legend(loc='upper right', fontsize=7.0, facecolor='#0E2D4C', edgecolor='#365573', labelcolor='#EBF4FC')
-    fig.savefig(path, dpi=260, facecolor='#071B32')
-    plt.close(fig)
+    ax2.legend(loc='upper right', fontsize=6.6, facecolor='#0E2D4C', edgecolor='#365573', labelcolor='#EBF4FC')
+    _save_checked(fig, path, dpi=260, facecolor='#071B32')
     return path

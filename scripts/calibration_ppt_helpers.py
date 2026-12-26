@@ -10,11 +10,10 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Emu, Pt
-
-ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / 'assets'
-HEADER_SPEC = json.loads((ASSETS / 'header-profiles.json').read_text('utf-8'))
-LOGO_FILE = ASSETS / HEADER_SPEC['logoAsset']['file']
+from header_profiles_py import (
+    ASSETS, HEADER_SPEC, LOGO_FILE, ROOT, HeaderFitError,
+    estimate_width, measure_wrapped, resolve_header,
+)
 EMU_PER_PX = 9525  # 1280 * 9525 = 12192000 EMU; 720 * 9525 = 6858000 EMU
 
 
@@ -30,89 +29,6 @@ def rgb(hex_str):
 def keep_units(text, units=('mm²', 'mm', 'kN', 'kPa', 'm/s', 'ms', 'km', 'cm', 'Hz', 'Pa', 's', 'h')):
     names = '|'.join(re.escape(u) for u in sorted(units, key=len, reverse=True))
     return re.sub(rf'(\d) (?=(?:{names})(?![A-Za-z0-9²³/]))', '\\1\u00a0', text)
-
-
-def estimate_width(text, pt):
-    total = 0.0
-    for ch in str(text or ''):
-        if ch in ' .,:;\'!':
-            total += 0.34
-        elif ch in 'iIl1|()[]':
-            total += 0.42
-        elif ch in 'MW%—–':
-            total += 0.94
-        elif ' ' <= ch <= '~':
-            total += 0.62
-        else:
-            total += 1.02
-    return total * pt * 4.0 / 3.0
-
-
-def resolve_header(profile_id, chapter_label='', page_title='', tone='light', variant='auto', has_footer=True):
-    spec = HEADER_SPEC['profiles'][profile_id]
-    pal = spec['tones'][tone]
-    pt_cfg, ch_cfg = spec['pageTitle'], spec['chapterLabel']
-    logo_s = spec['logo']['single']
-    logo_gap = spec['margins'].get('logoGap', 22)
-    title_right = logo_s[0] - logo_gap
-    dash_rule = None
-    if 'connectorDash' in spec:
-        cd = spec['connectorDash']
-        dg = spec['margins'].get('dashGap', 12)
-        ch_w = min(ch_cfg['maxWidth'], max(ch_cfg['minWidth'], int(estimate_width(chapter_label, ch_cfg['pt']) + 12))) if chapter_label else 0
-        base_start = (ch_cfg['left'] + ch_w + dg) if chapter_label else ch_cfg['left']
-        need = estimate_width(page_title, pt_cfg['singlePt']) + 8
-        avail_norm = title_right - (base_start + (cd['normalWidth'] + dg if chapter_label else 0))
-        avail_comp = title_right - (base_start + (cd['compactWidth'] + dg if chapter_label else 0))
-        dash_w = (cd['normalWidth'] if need <= avail_norm else cd['compactWidth']) if chapter_label else 0
-        title_left = (base_start + dash_w + dg) if chapter_label else ch_cfg['left']
-        title_avail = title_right - title_left
-        if variant == 'auto' and need > avail_comp:
-            variant = 'twoLine'
-        two = variant == 'twoLine'
-        ch_box = [ch_cfg['left'], ch_cfg['top'], ch_w, ch_cfg['twoLineHeight'] if two else ch_cfg['height']] if chapter_label else None
-        if ch_box:
-            dx = ch_box[0] + ch_box[2] + dg
-            dy = cd['yTwoLine'] if two else cd['ySingle']
-            dash_rule = [dx, dy, dx + dash_w, dy, cd['weight'], pal['dash']]
-    else:
-        title_left = pt_cfg['left']
-        title_avail = pt_cfg.get('width', title_right - title_left)
-        need = estimate_width(page_title, pt_cfg['singlePt']) + 8
-        if variant == 'auto' and need > title_avail:
-            variant = 'twoLine'
-        two = variant == 'twoLine'
-        ch_top = ch_cfg.get('twoLineTop', ch_cfg['top']) if two else ch_cfg['top']
-        ch_box = [ch_cfg['left'], ch_top, ch_cfg['width'], ch_cfg['height']] if chapter_label else None
-
-    div_y = spec['divider']['yTwoLine'] if two else spec['divider']['ySingle']
-    logo_box = spec['logo']['twoLine'] if two else spec['logo']['single']
-    accents = spec['accentBlocks']['twoLine'] if two else spec['accentBlocks']['single']
-    title_box = [title_left, pt_cfg['topTwoLine'] if two else pt_cfg['topSingle'],
-                 title_avail, pt_cfg['heightTwoLine'] if two else pt_cfg['heightSingle']]
-    div_rules = []
-    if 'leftWeight' in spec['divider']:
-        sx = (ch_box[0] + ch_box[2] + spec['divider']['leftOverhang']) if ch_box else 206
-        div_rules.append([spec['margins']['left'], div_y, sx, div_y, spec['divider']['leftWeight'], pal['ruleLeft']])
-        div_rules.append([sx + spec['divider']['gap'], div_y, 1280 - spec['margins']['right'], div_y, spec['divider']['rightWeight'], pal['ruleRight']])
-    else:
-        div_rules.append([spec['margins']['left'], div_y, 1280 - spec['margins']['right'], div_y, spec['divider']['weight'], pal['rule']])
-        div_rules.append([spec['margins']['left'], div_y, spec['margins']['left'] + spec['divider']['keylineWidth'], div_y, spec['divider']['keylineWeight'], pal['keyline']])
-    bkey = ('twoLine' if two else 'single') + ('' if has_footer else 'NoFooter')
-    body = spec['bodyArea'][bkey]
-    lp = pal.get('logoPlate')
-    logo_plate = [logo_box[0]-lp['padX'], logo_box[1]-lp['padY'], logo_box[2]+2*lp['padX'], logo_box[3]+2*lp['padY'], lp['fill'], lp['border']] if lp else None
-    return {
-        'id': spec['id'], 'name': spec['name'], 'tone': tone, 'variant': 'twoLine' if two else 'single',
-        'pal': pal, 'headerBand': [0, 0, 1280, div_y + 2, pal['headerFill']] if pal.get('headerFill') else None,
-        'accentBlocks': accents, 'chapterBox': ch_box, 'dashRule': dash_rule, 'titleBox': title_box,
-        'titlePt': max(pt_cfg['minPt'], pt_cfg['twoLinePt']) if two else pt_cfg['singlePt'],
-        'titleLineSpacing': pt_cfg['lineSpacing'] if two else None, 'chStyle': ch_cfg, 'tStyle': pt_cfg,
-        'logoBox': logo_box, 'logoPlate': logo_plate, 'dividerY': div_y, 'dividerRules': div_rules,
-        'footerRule': [spec['margins']['bodySide'], spec['footer']['ruleY'], 1280 - spec['margins']['right'], spec['footer']['ruleY'], spec['footer']['ruleWeight'], pal['footerRule']] if has_footer else None,
-        'noticeBox': spec['footer']['notice'] if has_footer else None,
-        'pageBox': spec['footer']['page'] if has_footer else None, 'body': body,
-    }
 
 
 ALIGN_MAP = {'left': PP_ALIGN.LEFT, 'center': PP_ALIGN.CENTER, 'right': PP_ALIGN.RIGHT}
@@ -182,6 +98,7 @@ def add_textbox(slide, box, text, font='微软雅黑', pt=14, color='#1A2B3C', b
     for idx, line_str in enumerate(lines):
         p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
         p.alignment = ALIGN_MAP[align]
+        p._p.get_or_add_pPr().set('eaLnBrk', '1')
         if line_spacing is not None:
             p.line_spacing = line_spacing
         # Split inline highlight spans if requested: list of (word, hex_color, is_bold)
@@ -222,9 +139,9 @@ def draw_header(slide, hdr, chapter_label, page_title, title_kind='rubric', noti
         add_rect(slide, blk, fill_hex=pal['accent'], name='页眉/几何标识')
     if hdr['chapterBox'] and chapter_label:
         cs = hdr['chStyle']
-        add_textbox(slide, hdr['chapterBox'], chapter_label, font=cs['font'], pt=cs['pt'],
+        add_textbox(slide, hdr['chapterBox'], chapter_label, font=cs['font'], pt=hdr.get('chapterPt', cs['pt']),
                     color=pal['chapter'], bold=cs['bold'], align=cs['align'], valign='middle',
-                    pad=(2, 0, 2, 0), name='页眉/章节')
+                    pad=(2, 0, 2, 0), line_spacing=hdr.get('chapterLineSpacing'), name='页眉/章节')
     if hdr['dashRule']:
         add_rule(slide, *hdr['dashRule'], name='页眉/连接线')
     if hdr['titleBox'] and page_title:

@@ -16,7 +16,9 @@
 
 ![整稿校准缩略图：保留原生首尾页，两套正式页眉搭配六类不同正文构图，均为解析排版示例](references/gallery/calibration-overview.png)
 
-上述校准示例由唯一生成源 [build_calibration_deck.py](scripts/build_calibration_deck.py) 生成，含原生图表工作簿、误差棒、OMML 公式与可编辑表格。
+![JS 生产接口长章名与 66 字长题名两阶段适配实渲回归，JS/Python 行为一致](references/gallery/header-stress-test.png)
+
+上述校准示例由唯一生成源 [build_calibration_deck.py](scripts/build_calibration_deck.py) 生成（绘图前自动检测跨平台中文字体与字形覆盖率），含原生图表工作簿、合成误差棒、OMML 公式与可编辑表格，并严格区分闭式解析计算、数值积分与合成趋势示例。
 
 ## 调用示例
 

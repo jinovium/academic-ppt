@@ -47,14 +47,15 @@ def check_docs():
                 check(anchor in [h.lower().replace(' ', '-') for h in headings],
                       f'{page.name} 章节链接失效 {link}')
     for name in [
-        'academic-layout.mjs', 'visual-design.mjs', 'header-profiles.mjs',
+        'academic-layout.mjs', 'visual-design.mjs', 'header-profiles.mjs', 'header_profiles_py.py',
+        'test_header_adaptation.mjs', 'render_js_header_regression.py',
         'compare_evidence.py', 'test_compare_evidence.py', 'template.py',
         'check_deck.py', 'defense-layout.mjs', 'example-decks.mjs',
         'build_calibration_deck.py', 'calibration_assets.py', 'calibration_ppt_helpers.py',
         'preview.ps1', 'rehearse.py',
     ]:
         check((ROOT / 'scripts' / name).is_file(), f'缺少 {name}')
-    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'visual-directions', 'header-comparison', 'calibration-overview']:
+    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'visual-directions', 'header-comparison', 'calibration-overview', 'header-stress-test']:
         with (ROOT / 'references/gallery' / (img + '.png')).open('rb') as file:
             check(file.read(8) == b'\x89PNG\r\n\x1a\n', f'图片格式异常 {img}')
     print('技能入口、脚本、本地链接及参考图检查通过')
@@ -128,7 +129,17 @@ def main():
     reg = subprocess.run([sys.executable, '-X', 'utf8', str(ROOT / 'scripts/test_compare_evidence.py')],
                          encoding='utf-8', capture_output=True)
     check(reg.returncode == 0, reg.stdout + reg.stderr)
-    print('示例用时、来源段与证据比较器回归检查通过。视觉和科研内容另行核对。')
+    # Smoke check Python header two-stage fit & silent-overflow refusal
+    from header_profiles_py import HeaderFitError, resolve_header
+    stress = '不同入水速度和纵倾角条件下二维楔形体壁面压力峰值及瞬态载荷的时空演化、离散误差、局部加密影响与实验基准之间的一致性对比及适用条件分析'
+    fb = resolve_header('heu-reference', chapter_label='关键技术与创新点', page_title=stress)
+    check(fb['id'] == 'formal-academic' and fb['fallbackFrom'] == 'heu-reference' and fb['fit']['titleLines'] <= 2, '超长题名兼容切换异常')
+    try:
+        resolve_header('heu-reference', chapter_label='关键技术与创新点', page_title=stress, overflow_policy='error')
+        check(False, 'overflow_policy=error 未拒绝三行溢出')
+    except HeaderFitError:
+        pass
+    print('示例用时、来源段、页眉适配与证据比较器回归检查通过。视觉和科研内容另行核对。')
 
 
 if __name__ == '__main__':

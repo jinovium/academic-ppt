@@ -25,22 +25,25 @@
         "twoLine": [[16, 18, 24, 54], [45, 18, 5, 54]]
       },
       "chapterLabel": {
-        "left": 58, "top": 17, "height": 44, "twoLineHeight": 54,
-        "minWidth": 106, "maxWidth": 196, "defaultWidth": 134,
-        "font": "华文中宋", "fallbackFont": "宋体", "pt": 23, "bold": true, "align": "left"
+        "left": 58, "top": 17, "height": 44, "twoLineHeight": 58,
+        "minWidth": 106, "maxWidth": 324, "defaultWidth": 134,
+        "font": "华文中宋", "fallbackFont": "宋体", "pt": 23, "minPt": 18.5,
+        "maxLines": 1, "twoLineMaxLines": 2, "twoLineWidth": 176, "lineSpacing": 1.08,
+        "bold": true, "align": "left"
       },
       "connectorDash": {
-        "normalWidth": 72, "compactWidth": 30, "minWidth": 20, "weight": 1.5,
-        "ySingle": 39, "yTwoLine": 45
+        "normalWidth": 72, "compactWidth": 26, "minWidth": 20, "weight": 1.5,
+        "ySingle": 39, "yTwoLine": 46
       },
       "pageTitle": {
         "font": "华文中宋", "latinFont": "Times New Roman", "fallbackFont": "宋体",
-        "singlePt": 19.5, "twoLinePt": 17.5, "minPt": 16.5, "maxPt": 20.5,
+        "singlePt": 19.5, "singleMinPt": 18.5, "twoLinePt": 17.5, "minPt": 16.5, "maxPt": 20.5,
         "bold": false, "maxLines": 2, "lineSpacing": 1.12,
         "topSingle": 17, "heightSingle": 44,
-        "topTwoLine": 14, "heightTwoLine": 62,
+        "topTwoLine": 12, "heightTwoLine": 68,
         "align": "left"
       },
+      "fallbackProfile": "formal-academic",
       "divider": {
         "ySingle": 74, "yTwoLine": 88,
         "leftWeight": 3.2, "rightWeight": 2.4, "gap": 10, "leftOverhang": 14
@@ -87,27 +90,29 @@
         "twoLine": [[30, 14, 4, 15]]
       },
       "chapterLabel": {
-        "left": 41, "top": 12, "twoLineTop": 10, "width": 620, "height": 22,
-        "font": "微软雅黑", "fallbackFont": "黑体", "pt": 12.5, "bold": true, "align": "left"
+        "left": 41, "top": 12, "twoLineTop": 8, "width": 993, "height": 22,
+        "font": "微软雅黑", "fallbackFont": "黑体", "pt": 12.5, "minPt": 11.5,
+        "maxLines": 1, "bold": true, "align": "left"
       },
       "pageTitle": {
         "left": 30, "width": 1004,
         "font": "微软雅黑", "latinFont": "Segoe UI", "fallbackFont": "黑体",
-        "singlePt": 22, "twoLinePt": 19, "minPt": 17.5, "maxPt": 23,
-        "bold": true, "maxLines": 2, "lineSpacing": 1.1,
+        "singlePt": 22, "singleMinPt": 20.5, "twoLinePt": 18.5, "minPt": 17.5, "maxPt": 23,
+        "bold": true, "maxLines": 2, "lineSpacing": 1.12,
         "topSingle": 35, "heightSingle": 39,
-        "topTwoLine": 32, "heightTwoLine": 58,
+        "topTwoLine": 32, "heightTwoLine": 64,
         "align": "left"
       },
+      "fallbackProfile": null,
       "divider": {
-        "ySingle": 80, "yTwoLine": 97,
+        "ySingle": 80, "yTwoLine": 100,
         "weight": 1.2, "keylineWeight": 2.2, "keylineWidth": 72
       },
       "bodyArea": {
         "single": [30, 92, 1222, 586],
-        "twoLine": [30, 109, 1222, 569],
+        "twoLine": [30, 112, 1222, 566],
         "singleNoFooter": [30, 92, 1222, 608],
-        "twoLineNoFooter": [30, 109, 1222, 591]
+        "twoLineNoFooter": [30, 112, 1222, 588]
       },
       "footer": {
         "ruleY": 684, "ruleWeight": 0.75,

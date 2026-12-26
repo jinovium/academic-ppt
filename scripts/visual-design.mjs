@@ -6,10 +6,10 @@
  */
 import {HEU,rect,rows,columns} from './academic-layout.mjs';
 import {
-  HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,
+  HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,HeaderFitError,
   headerProfile,resolveHeader,assertNoHeaderCollision
 } from './header-profiles.mjs';
-export {HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,headerProfile,resolveHeader,assertNoHeaderCollision};
+export {HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,HeaderFitError,headerProfile,resolveHeader,assertNoHeaderCollision};
 
 const none={style:'solid',width:0,fill:'none'};
 const role=(font,pt,ink,bold=false)=>({font,pt,ink,bold});
@@ -163,7 +163,8 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
         ink:hdr.pal.title,bold:hdr.titleStyle.bold,align:hdr.titleStyle.align,
         ...(hdr.titleLineSpacing?{leading:hdr.titleLineSpacing}:{})}:undefined,
       section:hdr.chapterBox?{box:hdr.chapterBox,role:'section',font:hdr.chapterStyle.font,
-        pt:hdr.chapterStyle.pt,ink:hdr.pal.chapter,bold:hdr.chapterStyle.bold,align:hdr.chapterStyle.align}:undefined,
+        pt:hdr.chapterPt??hdr.chapterStyle.pt,ink:hdr.pal.chapter,bold:hdr.chapterStyle.bold,align:hdr.chapterStyle.align,
+        ...(hdr.chapterLineSpacing?{leading:hdr.chapterLineSpacing}:{})}:undefined,
       notice:hasFooter&&hdr.noticeBox?{box:hdr.noticeBox,role:'tag',ink:hdr.pal.footerText,align:'left'}:undefined,
       page:hasFooter&&hdr.pageBox?{box:hdr.pageBox,role:'folio',ink:hdr.pal.folio,align:'right'}:undefined,
       areas:{body:hdr.bodyArea}
@@ -174,14 +175,14 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
   }
   // The frame carries recurring print features only. Page data stay native.
   function page({title,section,pageTitle,chapterLabel,titleKind='rubric',notice,header,headerVariant='auto',
-      tone,hasFooter=true,frame:change={},name='正文',extra={},logo=logoImage}){
+      overflowPolicy='fallback',tone,hasFooter=true,frame:change={},name='正文',extra={},logo=logoImage}){
     const realTitle=pageTitle??title, realSection=chapterLabel??section;
     const activeHeader=header===null?null:(header??spec.header??null);
     let resolved=null, f=null;
     if(activeHeader){
       const resolvedTone=tone??spec.tone??(spec.paper?.toUpperCase()==='#071B32'?'dark':'light');
       resolved=resolveHeader(activeHeader,{chapterLabel:realSection??'',pageTitle:realTitle??'',
-        tone:resolvedTone,variant:headerVariant,hasFooter,canvas:{width,height}});
+        tone:resolvedTone,variant:headerVariant,hasFooter,overflowPolicy,canvas:{width,height}});
       f=buildFormalFrame(resolved,change,hasFooter);
     } else {
       f=merge(merge({},spec.frame),change);
