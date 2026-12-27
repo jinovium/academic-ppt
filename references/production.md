@@ -2,6 +2,10 @@
 
 所有相对路径从本技能目录解析。沿用用户指定的制稿工具或已有生成源。以下是本地 PPTX 的一条可复用路径。不将输出存回技能目录，也不要求每次另做六页校准。在线文稿遵循相应工具的保存与导出流程。
 
+## 普通任务
+
+先按[自主制稿流程](adaptive.md)把材料读成页面任务与证据关系，再从同一份页面计划生成成品并核对。下面的固定构图代码供了解已有接口或用户指定版式时使用。优先沿用已有生成源，避免另起一份正文。
+
 ## 模板处理
 
 用 Python 3.9 以上运行[模板工具](../scripts/template.py)。inspect 只读，适用于 PPTX、POTX，列出页序、实际画布、首尾对象和整稿显式填充/字体。输出可能有姓名，只在本地使用。再看原始渲染图，核对真实使用的色彩、字段和结束页位置。不要用出现次数代替核验。
@@ -72,7 +76,7 @@ python -X utf8 scripts/template.py restore "草稿.pptx" --fields "字段.json" 
 python -X utf8 scripts/template.py verify "成品.pptx" --fields "字段.json"
 python -X utf8 scripts/check_deck.py "成品.pptx"
 python -X utf8 scripts/rehearse.py "成品.pptx" --main-end 6 --minutes 4 --evidence 2 3 4 5
-.\scripts\preview.ps1 -Path "成品.pptx" -Width 1920
+.\scripts\preview.ps1 -Path "成品.pptx" -Engine PowerPoint -Width 1920
 ```
 
 对哈工程母本可加像素比对。用装有 Pillow 的 Python，在同一程序和尺寸下先导出双页母本与成品的首尾 PNG。传参顺序均为原图在前、成品在后。若原图来自登记过的 28 页原件，再加 `--original "原件.pptx"`。输出只排除内容实际变更的原字段框，框外差异或替换未显示会报错。先看差异位置，再检查框内是否挤压、溢出或遮挡。其他学校按真实区域比对。
@@ -83,4 +87,4 @@ python -X utf8 scripts/template.py compare "成品.pptx" --fields "字段.json" 
 
 - [结构检查](../scripts/check_deck.py)按放映顺序检查引用、图片、表格、工作簿，列出正文中的原生公式和对象数。可加 `--pages 6` 核页数、`--workbooks` 要求常规图表带表、`--demo` 确认首尾之间每页有演示标记。参数由任务决定。无页数配额。越界检查考虑旋转，原模板两幅阴影图分别旋转 90°、270°，须看旋转后边界。外框不能证明内部文字或母版不冲突。
 - [讲述检查](../scripts/rehearse.py)单传文件名可只读盘点。按本稿替换页码与时限。来源段标记不能证明出处正确，讲述预算不代表实测。
-- Windows 上[导出预览](../scripts/preview.ps1)复制本地 PPTX，以 WPS 演示或 PowerPoint 的 COM 接口打开独立只读副本。只关闭本次副本，返回图片目录。可传 -OutputRoot、-Width、-Engine。以 ApplicationPath 判断实际渲染软件。校色、母版、原图、首尾、公式、图表和体量仍需[人工看图](design.md#九项验收)。
+- Windows 上[导出预览](../scripts/preview.ps1)复制本地 PPTX，优先以 Microsoft PowerPoint 的 COM 接口打开独立只读副本。显式指定 PowerPoint 时核实应用身份，禁止静默切至 WPS。只关闭本次副本，返回图片目录。可传 -OutputRoot、-Width、-Engine。以 ApplicationPath 判断实际渲染软件。校色、母版、原图、首尾、公式、图表和体量仍需[人工看图](design.md#九项验收)。

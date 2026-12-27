@@ -1,4 +1,4 @@
 interface:
   display_name: "学术报告与答辩 PPT"
-  short_description: "保留学校原生首尾，正文统一纯白底 #FFFFFF、正式页眉与多样构图，保持证据与分析完整"
-  default_prompt: "用 $academic-ppt 将我的材料做成可编辑的学术报告。保留学校原生首尾页，正文统一纯白底 #FFFFFF、正式短页题页眉与白底细线表格，按内容关系灵活组织构图，保留完整分析并逐页渲染检查。"
+  short_description: "看图读文后按证据关系自主排版，保留学校原生首尾与统一白底，使用 PowerPoint 逐页复核"
+  default_prompt: "用 $academic-ppt 根据我提供的材料与汇报目标制作可编辑的学术报告，自主组织图表和分析，用 PowerPoint 逐页渲染并修正。"

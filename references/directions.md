@@ -13,6 +13,8 @@
 - **多工况矩阵（`condition-matrix`，左）**：顶行通栏交代共用模型条件；左侧占全高 61% 宽度按 2×2 矩阵并置关键时刻与局部放大并共享底色标，适合同屏横纵比对空间形态；右侧 39% 宽度自上而下叠放双时间曲线、三线表与解释。
 - **时序联动（`temporal-linked`，右）**：上部 1232 px 通栏按时间轴横向排开演化序列，下部左侧并排放置两张时间历程曲线与上方时刻上下呼应，右下集中给出定量对照表与机理解释，突出连续时间演化过程。
 
+普通制稿按[看图、选型、写入计划与实页反馈](adaptive.md)处理。下表比例为起点。无辅助材料时撤栏，宽图优先横向展开，竖图优先获得净高。保留原图轴标、色标、标尺、测点、坐标方向和图例。
+
 ## 九类可实际调用的纯白正文空间构图
 
 代码实现位于 JS 端 [compositions.mjs](../scripts/compositions.mjs)（经 [visual-design.mjs](../scripts/visual-design.mjs) 导出 `composeBody` / `compositionCatalog`）与 Python 端 [compositions_py.py](../scripts/compositions_py.py)。固定同一学校页眉后的整套实渲样页如下：

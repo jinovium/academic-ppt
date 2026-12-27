@@ -11,7 +11,6 @@ from pathlib import Path
 from pptx import Presentation
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import calibration_assets as ca
 from calibration_slides_a import (
     build_condition_matrix_slide, build_hero_figure_slide,
     build_paired_comparison_slide, build_temporal_linked_slide,
@@ -60,6 +59,7 @@ def build_deck(output_pptx: Path, fields_json: Path, fig_dir: Path, font: str = 
     fields_json.parent.mkdir(parents=True, exist_ok=True)
     fig_dir.mkdir(parents=True, exist_ok=True)
 
+    import calibration_assets as ca  # Only the synthetic calibration library requires plotting.
     font_info = ca.configure_cjk_font(preferred=font)
     print(f'FONT_CHECK: selected={font_info["selectedFont"]} ({font_info["fontPath"]}), '
           f'checked={font_info["checkedChars"]} chars, missing={len(font_info["missingChars"])}')

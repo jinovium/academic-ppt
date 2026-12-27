@@ -54,10 +54,12 @@ def check_docs():
         'check_deck.py', 'audit_white_deck.py', 'defense-layout.mjs', 'example-decks.mjs',
         'build_calibration_deck.py', 'calibration_slides_a.py', 'calibration_slides_b.py',
         'calibration_assets.py', 'calibration_ppt_helpers.py', 'build_gallery_sheets.py',
-        'preview.ps1', 'rehearse.py',
+        'preview.ps1', 'rehearse.py', 'academic_deck.py', 'page_planner.py',
+        'test_adaptive_compositions.mjs', 'test_adaptive_output.py', 'test_page_planner.py',
+        'pressure_materials.py',
     ]:
         check((ROOT / 'scripts' / name).is_file(), f'缺少 {name}')
-    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'white-compositions', 'same-content-compositions', 'header-comparison', 'calibration-overview']:
+    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'white-compositions', 'same-content-compositions', 'header-comparison', 'calibration-overview', 'adaptive']:
         with (ROOT / 'references/gallery' / (img + '.png')).open('rb') as file:
             check(file.read(8) == b'\x89PNG\r\n\x1a\n', f'图片格式异常 {img}')
     print('技能入口、脚本、本地链接及参考图检查通过')
@@ -120,6 +122,9 @@ def main():
     parser.parse_args()
     check_docs()
     check_brand()
+    brief = json.loads((ROOT/'examples/pressure/brief.json').read_text('utf-8'))
+    check(all(not {'kind','composition','options'}.intersection(page) for page in brief['pages']),
+          '普通示例不应事先指定版式')
     check_pptx(ROOT / 'assets/heu-cover.pptx', 1, True)
     for name, pages, end, minutes, evidence in EXAMPLES:
         file = ROOT / 'assets' / name

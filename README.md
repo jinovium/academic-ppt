@@ -4,6 +4,14 @@
 
 [技能入口](SKILL.md)　[场景](references/scenes.md)　[白底构图选择](references/directions.md)　[内容与骨架](references/layouts.md)　[视觉与验收](references/design.md)　[制作与比对](references/production.md)　[科研核对](references/evidence.md)
 
+## 直接用材料制稿
+
+> 用 $academic-ppt 把附上的论文、原图和数据做成 6 分钟组会报告，重点解释测点压力和整板合力为什么不同步。用 PowerPoint 逐页检查，交付可编辑稿。
+
+由 Codex 读原文、图注和图像，记录问题与证据关系，自动选型、生成并复看页面。无需提供版式编号或图片坐标。见[操作与复现](references/adaptive.md)、[示例内容](examples/pressure/brief.json)和[渲染修正](examples/pressure/feedback.json)。这组自制材料包括竖幅几何图、低清片段、原生方程与表格、六帧时序、连续工况对照和通栏机理图。
+
+![六页正文，来自 Microsoft PowerPoint 实际导出](references/gallery/adaptive.png)
+
 ## 统一纯白底下的九类正文空间构图库
 
 ![统一纯白底 #FFFFFF 与固定学校页眉下的九类正文空间构图库（附原生首尾页），含闭式解析计算、复合梯形积分与合成误差棒的排版示例](references/gallery/white-compositions.png)

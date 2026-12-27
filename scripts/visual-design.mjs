@@ -1,9 +1,10 @@
 /**
  * Content-led academic art direction for editable PowerPoint.
- * No default look. Use a starting point, adapt it, or pass an independent design.
+ * Adaptive plans use formal headers and pure white paper. Legacy callers may supply a custom frame.
  * Physical colour maps, comparison series and scientific data live with the content.
  * Frame coordinates are for 1280 × 720. Pass an explicit frame for another canvas.
  */
+import {readFileSync} from 'node:fs';
 import {HEU,rect,rows,columns} from './academic-layout.mjs';
 import {
   HEADER_SPEC,headerProfiles,DEFAULT_HEADER_PROFILE,LOGO_PATH,HeaderFitError,
@@ -163,6 +164,7 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
   const spec=design(input);
   const master=p.masters.add(spec.name);
   const layouts=new Map();
+  let schoolLogo;
   const line=(fill,width=1,style='solid')=>({fill,width,style});
   function box(b){
     const r=Array.isArray(b)?rect(...b):b;
@@ -220,9 +222,22 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
   }
   // The frame carries recurring print features only. Page data stay native.
   function page({title,section,pageTitle,chapterLabel,titleKind='rubric',notice,header,headerVariant='auto',
-      overflowPolicy='fallback',composition=null,compositionOpts={},tone,hasFooter=true,frame:change={},name='正文',extra={},logo=logoImage}){
-    const realTitle=pageTitle??title, realSection=chapterLabel??section;
-    const activeHeader=header===null?null:(header??spec.header??null);
+      overflowPolicy='fallback',plan=null,composition=null,compositionOpts={},tone,hasFooter=true,frame:change={},name='正文',extra={},logo=logoImage}){
+    // The authoring plan carries the selected relationship. Explicit arguments
+    // override it, without leaking geometry options from a different layout.
+    if(plan!==null){
+      if(!plan||typeof plan!=='object'||!Object.hasOwn(compositionCatalog,plan.kind))
+        throw Error('页面计划须指定有效的正文构图 kind');
+      if(plan.options!==undefined&&(!plan.options||Array.isArray(plan.options)||typeof plan.options!=='object'))
+        throw Error('页面计划 options 须为对象');
+      if(header===null||tone==='dark'||spec.tone==='dark'||spec.paper.toUpperCase()!==DEFAULT_PAPER||
+        (change.paper??DEFAULT_PAPER).toUpperCase()!==DEFAULT_PAPER||
+        change.fields?.some(field=>field[4]?.toUpperCase()!==DEFAULT_PAPER))
+        throw Error('自适应页面须保留正式页眉与纯白正文背景');
+      logo??=(schoolLogo??=readFileSync(LOGO_PATH));
+    }
+    const realTitle=pageTitle??title??plan?.title, realSection=chapterLabel??section??plan?.chapter;
+    const activeHeader=header===null?null:(header??spec.header??(plan?DEFAULT_HEADER_PROFILE:null));
     let resolved=null, f=null;
     if(activeHeader){
       const resolvedTone=tone??spec.tone??(spec.paper?.toUpperCase()==='#071B32'?'dark':'light');
@@ -239,6 +254,20 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
     const used=Object.keys(fields)
       .filter(k=>fields[k]!==undefined&&fields[k]!==null&&fields[k]!=='');
     if(used.some(k=>!f[k]?.box))throw Error('缺少对应的文字位置 '+used.filter(k=>!f[k]?.box).join(','));
+    const areas=Object.fromEntries(Object.entries(f.areas??{}).map(([k,b])=>[k,box(b)]));
+    // plan.area may reserve a separate common condition line. Keep the full
+    // header-safe body for that line, and subdivide only the remaining area.
+    const compositionArea=plan?.area?box(plan.area):areas.body;
+    if(plan?.area){
+      const a=compositionArea,b=areas.body;
+      if(!b||a.left<b.left-.01||a.top<b.top-.01||
+          a.left+a.width>b.left+b.width+.01||a.top+a.height>b.top+b.height+.01)
+        throw Error('计划区域超出页眉下正文范围，请按实际页眉更新计划');
+    }
+    const compose=(kind,opts={})=>composeBody(kind,compositionArea,plan?.area?{conditionHeight:0,...opts}:opts);
+    const kind=composition??plan?.kind;
+    const options=plan&&kind===plan.kind?{...plan.options,...compositionOpts}:compositionOpts;
+    const skeleton=kind?compose(kind,options):null;
     const titleName=titleKind==='claim'?'结论标题/页题':'Title';
     const key=JSON.stringify([name,f,used,titleName,resolved?.logoPlate??null,!!logo]);
     if(!layouts.has(key)){
@@ -266,10 +295,7 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
     }
     const {layout,refs}=layouts.get(key),s=p.slides.add({layoutId:layout.id});
     for(const [k,slot] of refs)slots.fillLayoutSlot(s,slot,nonempty(fields[k],k));
-    const areas=Object.fromEntries(Object.entries(f.areas??{}).map(([k,b])=>[k,box(b)]));
-    const compose=(kind,opts={})=>composeBody(kind,areas.body,opts);
-    const skeleton=composition?compose(composition,compositionOpts):null;
-    return {s,areas,body:areas.body,header:resolved,compose,skeleton};
+    return {s,areas,body:areas.body,header:resolved,compositionArea,compose,skeleton};
   }
   function table(s,b,weights,data,options={}){
     const area=box(b), cfg={rule:spec.rule,...spec.table,...options};

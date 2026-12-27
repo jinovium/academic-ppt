@@ -1,0 +1,611 @@
+{
+  "root": "materials",
+  "demo": true,
+  "fields": {
+    "13": [
+      "类型",
+      "：",
+      "组会"
+    ],
+    "14": [
+      "说明：",
+      "自制解析示例"
+    ],
+    "15": [
+      "平板移动载荷"
+    ],
+    "16": [
+      "哈尔滨工程大学"
+    ]
+  },
+  "pages": [
+    {
+      "id": "domain",
+      "title": "平板积分域与中心测点",
+      "chapter": "研究对象",
+      "question": "中心测点与整板积分分别回答什么问题？",
+      "conditions": "矩形平板长 600 mm、宽 360 mm。压力脊沿 x 正向移动，测点 M 固定在板中心。",
+      "source": "自制解析示例，见 materials/readme.md 与 pressure_materials.py。几何与坐标按定义绘制，低清片段另列。",
+      "figureTitle": "测点与积分域的区别",
+      "images": [
+        {
+          "file": "geometry.png",
+          "role": "geometry",
+          "caption": "坐标方向、中心测点和边界",
+          "detailPx": 44
+        },
+        {
+          "file": "fragment.png",
+          "role": "fragment",
+          "caption": "缺少标定的独立片段",
+          "unknown": "原图仅 200 × 120 像素，时刻与单位未知。仅可辨形态，不纳入压力或合力比较。"
+        }
+      ],
+      "table": {
+        "title": "坐标与读数约定",
+        "rows": [
+          [
+            "量",
+            "定义或范围",
+            "单位"
+          ],
+          [
+            "纵向 x",
+            "0 至 600",
+            "mm"
+          ],
+          [
+            "横向 y",
+            "−180 至 180",
+            "mm"
+          ],
+          [
+            "测点 M",
+            "(300, 0)",
+            "mm"
+          ],
+          [
+            "局部压力",
+            "p(300, 0, t)",
+            "kPa"
+          ],
+          [
+            "法向合力",
+            "全板压力积分",
+            "kN"
+          ],
+          [
+            "网格间距",
+            "两个方向均为 1",
+            "mm"
+          ]
+        ]
+      },
+      "analysis": [
+        [
+          "局部读数",
+          "当压力脊经过 M，中心压力达到峰值。测点只记录一个位置的变化。"
+        ],
+        [
+          "全板载荷",
+          "合力取决于板内压力的分布。压力脊靠近边界时，只有落在板内的部分计入积分。"
+        ],
+        [
+          "读图约定",
+          "中图的 x 轴向上，后续场图将 x 轴画向右。两者采用相同坐标和积分范围，测点始终取 (300, 0) mm。"
+        ]
+      ],
+      "seconds": 45,
+      "primary": "带测点和板边界的竖幅几何图。低清片段独立说明，不能同标尺比较。"
+    },
+    {
+      "id": "model",
+      "title": "压力分布与合力计算",
+      "chapter": "研究方法",
+      "question": "怎样使两种峰值不同的分布具有相同的无限域纵向积分？",
+      "source": "自制解析示例，见 materials/readme.md 与 pressure_materials.py。脊线和剖面取 c = 30 m/s、t = 10 ms。",
+      "conditions": "剖面取 y = 0，脊线示例取 c = 30 m/s、t = 10 ms。长度用 mm，时间用 ms，1 m/s = 1 mm/ms。",
+      "images": [
+        {
+          "file": "schematic.png",
+          "role": "geometry",
+          "caption": "压力脊弯曲及中心线剖面",
+          "detailPx": 42
+        }
+      ],
+      "equations": [
+        {
+          "title": "横向位置决定脊线偏移",
+          "math": "x_c = ct − y²/ℓ",
+          "meaning": "中心线上，脊线随时间向前移动。在 y = ±120 mm 处，脊线相对中心线落后 72 mm。"
+        },
+        {
+          "title": "由局部压力积分求整板合力",
+          "math": "p = P exp[−((x − x_c)/a)² − (y/b)²]",
+          "meaning": "在板面上用 1 mm 网格作复合梯形积分。将压力与面积的乘积从 kPa·mm² 换算为 kN，须乘 10⁻⁶。"
+        }
+      ],
+      "table": {
+        "rows": [
+          [
+            "参数",
+            "方案 A",
+            "方案 B",
+            "物理意义"
+          ],
+          [
+            "P (kPa)",
+            "100",
+            "50",
+            "中心峰值"
+          ],
+          [
+            "a (mm)",
+            "50",
+            "100",
+            "纵向尺度"
+          ],
+          [
+            "b (mm)",
+            "120",
+            "120",
+            "横向尺度"
+          ],
+          [
+            "ℓ (mm)",
+            "200",
+            "200",
+            "脊线曲率参数"
+          ]
+        ]
+      },
+      "analysis": [
+        [
+          "等量条件",
+          "固定 y 时，沿 x 在无限域积分，结果正比于 P × a。两方案的乘积均为 5 000 kPa·mm。"
+        ],
+        [
+          "适用范围",
+          "平板只截取纵向 0 至 600 mm。即使两方案的无限域积分相等，板内合力仍可能不同。"
+        ]
+      ],
+      "seconds": 60,
+      "primary": "两步原生方程，分别对照脊线与剖面图、两组参数表。"
+    },
+    {
+      "id": "time",
+      "title": "压力脊过板与测点响应",
+      "chapter": "时序分析",
+      "question": "压力脊经过中心测点时，合力和局部压力是否同步起落？",
+      "conditions": "方案 A　｜　c = 30 m/s　｜　P = 100 kPa，a = 50 mm　｜　M 位于 (300, 0) mm　｜　曲线每 0.5 ms 取样",
+      "source": "自制解析示例，见 materials/readme.md 与 pressure_materials.py。times.csv 的 pA 和 FA 列。",
+      "figureTitle": "压力场随时间的变化　　x 向右 0 至 600 mm，y 向上 −180 至 180 mm",
+      "range": "x 向右 0 至 600 mm，y 向上 −180 至 180 mm，p 为 0 至 100 kPa",
+      "scale": {
+        "file": "colorbar.png"
+      },
+      "timeUnit": "ms",
+      "images": [
+        {
+          "file": "A-30-0.png",
+          "time": 0
+        },
+        {
+          "file": "A-30-3.png",
+          "time": 3
+        },
+        {
+          "file": "A-30-6.png",
+          "time": 6
+        },
+        {
+          "file": "A-30-10.png",
+          "time": 10
+        },
+        {
+          "file": "A-30-14.png",
+          "time": 14
+        },
+        {
+          "file": "A-30-18.png",
+          "time": 18
+        }
+      ],
+      "charts": [
+        {
+          "title": "中心测点压力　　蓝点对应上方六帧",
+          "csv": "times.csv",
+          "x": {
+            "key": "t",
+            "unit": "ms",
+            "min": 0,
+            "max": 20,
+            "step": 4,
+            "label": "时间 t (ms)"
+          },
+          "y": {
+            "min": 0,
+            "max": 125,
+            "step": 25,
+            "grid": true,
+            "label": "压力 p (kPa)"
+          },
+          "series": [
+            {
+              "key": "pA",
+              "name": "方案 A",
+              "color": "#004EA2",
+              "marker": false
+            }
+          ],
+          "markFrames": true
+        }
+      ],
+      "table": {
+        "csv": "times.csv",
+        "columns": [
+          [
+            "t",
+            "t (ms)",
+            ".0f"
+          ],
+          [
+            "pA",
+            "中心压力 (kPa)",
+            ".3f"
+          ],
+          [
+            "FA",
+            "整板合力 (kN)",
+            ".4f"
+          ]
+        ],
+        "select": [
+          6,
+          10,
+          14
+        ],
+        "highlight": [
+          [
+            2,
+            1
+          ]
+        ]
+      },
+      "analysis": [
+        [
+          "测点响应",
+          "6 至 10 ms，中心压力由 0.315 升至 100 kPa，合力仅增加约 0.57%。"
+        ],
+        [
+          "空间差异",
+          "14 ms 时高压区已越过 M，仍在板内。合力维持在 1.821 kN 左右，单点压力不能代表整板载荷。"
+        ]
+      ],
+      "seconds": 55,
+      "primary": "六个已知时刻的压力场与同源响应曲线，表中核对中心峰前、峰时和峰后的整板积分。"
+    },
+    {
+      "id": "compare3",
+      "group": "A-B",
+      "title": "入板初期的合力差异",
+      "chapter": "工况对比",
+      "question": "在 3 ms 时，移动速度如何改变两种分布的板内合力差？",
+      "conditions": "t = 3 ms　｜　每列比较同一速度下的 A 与 B　｜　相对差以方案 A 的合力为基准　｜　合力按 1 mm 网格积分",
+      "source": "自制解析示例，见 materials/readme.md 与 pressure_materials.py。compare-3.csv 的 FA、FB、rel 列。",
+      "figureTitle": "同一时刻的压力场　　x 向右 0 至 600 mm，y 向上 −180 至 180 mm",
+      "range": "x 向右 0 至 600 mm，y 向上 −180 至 180 mm，p 为 0 至 100 kPa",
+      "scale": {
+        "file": "colorbar.png"
+      },
+      "images": [
+        {
+          "file": "A-20-3.png",
+          "row": "方案 A",
+          "column": "20 m/s"
+        },
+        {
+          "file": "A-30-3.png",
+          "row": "方案 A",
+          "column": "30 m/s"
+        },
+        {
+          "file": "A-40-3.png",
+          "row": "方案 A",
+          "column": "40 m/s"
+        },
+        {
+          "file": "B-20-3.png",
+          "row": "方案 B",
+          "column": "20 m/s"
+        },
+        {
+          "file": "B-30-3.png",
+          "row": "方案 B",
+          "column": "30 m/s"
+        },
+        {
+          "file": "B-40-3.png",
+          "row": "方案 B",
+          "column": "40 m/s"
+        }
+      ],
+      "charts": [
+        {
+          "title": "两方案的整板合力",
+          "csv": "compare-3.csv",
+          "x": {
+            "key": "c",
+            "min": 20,
+            "max": 40,
+            "step": 10,
+            "label": "速度 c (m/s)"
+          },
+          "y": {
+            "min": 1.1,
+            "max": 1.9,
+            "step": 0.2,
+            "fmt": "0.0",
+            "grid": true,
+            "label": "合力 F (kN)"
+          },
+          "series": [
+            {
+              "key": "FA",
+              "name": "方案 A",
+              "color": "#004EA2",
+              "msize": 8
+            },
+            {
+              "key": "FB",
+              "name": "方案 B",
+              "color": "#008B9C",
+              "dash": "dash",
+              "msize": 5
+            }
+          ]
+        }
+      ],
+      "table": {
+        "csv": "compare-3.csv",
+        "columns": [
+          [
+            "c",
+            "c (m/s)",
+            ".0f"
+          ],
+          [
+            "FA",
+            "A (kN)",
+            ".4f"
+          ],
+          [
+            "FB",
+            "B (kN)",
+            ".4f"
+          ],
+          [
+            "rel",
+            "相对差 (%)",
+            "+.2f"
+          ]
+        ],
+        "highlight": [
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      "analysis": [
+        [
+          "同速比较",
+          "在 30 m/s 下，B 的合力比 A 低 11.39%。B 的压力分布更宽，板前缘之外的部分不计入合力。"
+        ],
+        [
+          "速度效应",
+          "速度从 20 增至 40 m/s，脊线中心由 60 移至 120 mm，差值幅度由 13.19% 缩至 7.78%。"
+        ]
+      ],
+      "seconds": 50,
+      "columns": [
+        "20 m/s",
+        "30 m/s",
+        "40 m/s"
+      ],
+      "columnNotes": [
+        "脊顶位置 60 mm",
+        "脊顶位置 90 mm",
+        "脊顶位置 120 mm"
+      ],
+      "primary": "两方案在三种移速下的同域压力场，用同速合力表及曲线核对差值。"
+    },
+    {
+      "id": "compare10",
+      "group": "A-B",
+      "title": "压力脊移入板内后的合力差异",
+      "chapter": "工况对比",
+      "question": "在 10 ms 时，移动速度如何改变两种分布的板内合力差？",
+      "conditions": "t = 10 ms　｜　每列比较同一速度下的 A 与 B　｜　相对差以方案 A 的合力为基准　｜　合力按 1 mm 网格积分",
+      "source": "自制解析示例，见 materials/readme.md 与 pressure_materials.py。compare-10.csv 的 FA、FB、rel 列。",
+      "figureTitle": "同一时刻的压力场　　x 向右 0 至 600 mm，y 向上 −180 至 180 mm",
+      "range": "x 向右 0 至 600 mm，y 向上 −180 至 180 mm，p 为 0 至 100 kPa",
+      "scale": {
+        "file": "colorbar.png"
+      },
+      "images": [
+        {
+          "file": "A-20-10.png",
+          "row": "方案 A",
+          "column": "20 m/s"
+        },
+        {
+          "file": "A-30-10.png",
+          "row": "方案 A",
+          "column": "30 m/s"
+        },
+        {
+          "file": "A-40-10.png",
+          "row": "方案 A",
+          "column": "40 m/s"
+        },
+        {
+          "file": "B-20-10.png",
+          "row": "方案 B",
+          "column": "20 m/s"
+        },
+        {
+          "file": "B-30-10.png",
+          "row": "方案 B",
+          "column": "30 m/s"
+        },
+        {
+          "file": "B-40-10.png",
+          "row": "方案 B",
+          "column": "40 m/s"
+        }
+      ],
+      "charts": [
+        {
+          "title": "两方案的整板合力",
+          "csv": "compare-10.csv",
+          "x": {
+            "key": "c",
+            "min": 20,
+            "max": 40,
+            "step": 10,
+            "label": "速度 c (m/s)"
+          },
+          "y": {
+            "min": 1.1,
+            "max": 1.9,
+            "step": 0.2,
+            "fmt": "0.0",
+            "grid": true,
+            "label": "合力 F (kN)"
+          },
+          "series": [
+            {
+              "key": "FA",
+              "name": "方案 A",
+              "color": "#004EA2",
+              "msize": 8
+            },
+            {
+              "key": "FB",
+              "name": "方案 B",
+              "color": "#008B9C",
+              "dash": "dash",
+              "msize": 5
+            }
+          ]
+        }
+      ],
+      "table": {
+        "csv": "compare-10.csv",
+        "columns": [
+          [
+            "c",
+            "c (m/s)",
+            ".0f"
+          ],
+          [
+            "FA",
+            "A (kN)",
+            ".4f"
+          ],
+          [
+            "FB",
+            "B (kN)",
+            ".4f"
+          ],
+          [
+            "rel",
+            "相对差 (%)",
+            "+.2f"
+          ]
+        ],
+        "highlight": [
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      "analysis": [
+        [
+          "位置效应",
+          "30 m/s 时脊线中心到达 M。两方案的合力仅差约 0.0012 kN，须结合表中读数区分。"
+        ],
+        [
+          "变化范围",
+          "40 m/s 时差值幅度回升到 0.12%，三个工况未呈单调变化。这里只比较固定时刻的解析值。"
+        ]
+      ],
+      "seconds": 50,
+      "columns": [
+        "20 m/s",
+        "30 m/s",
+        "40 m/s"
+      ],
+      "columnNotes": [
+        "脊顶位置 200 mm",
+        "脊顶位置 300 mm",
+        "脊顶位置 400 mm"
+      ],
+      "primary": "与上一页相同的方案和速度，核对接近重合的两条曲线及定量差值。"
+    },
+    {
+      "id": "mechanism",
+      "title": "中心压降与两翼补偿",
+      "chapter": "机理分析",
+      "question": "为什么同样的峰值降幅在板内产生不同的合力差？",
+      "conditions": "c = 30 m/s　｜　差场 Δp 取方案 B 减方案 A　｜　蓝色表示压力降低，红色表示压力增加，两个时刻共用同一色标",
+      "source": "自制解析示例，见 materials/readme.md 与 pressure_materials.py。差场直接相减，times.csv 取 3 和 10 ms。",
+      "figureTitle": "压力差在平板上的分布",
+      "images": [
+        {
+          "file": "wide.png",
+          "caption": "两个时刻共用差场色标",
+          "detailPx": 45
+        }
+      ],
+      "table": {
+        "csv": "times.csv",
+        "columns": [
+          [
+            "t",
+            "t (ms)",
+            ".0f"
+          ],
+          [
+            "FA",
+            "A (kN)",
+            ".4f"
+          ],
+          [
+            "FB",
+            "B (kN)",
+            ".4f"
+          ]
+        ],
+        "select": [
+          3,
+          10
+        ]
+      },
+      "analysis": [
+        [
+          "正负分区",
+          "中心线上，B 的脊顶压力低 50 kPa。沿 x 离开脊顶约 48.1 mm，差场由负转正。两翼的压力增量补偿了部分峰值损失。"
+        ],
+        [
+          "边界作用",
+          "3 ms 时，左翼的一部分落在板外，B 的合力低 11.39%。10 ms 时两翼大多位于板内，降幅缩至 0.07%。该解释限于给定分布和板长。"
+        ]
+      ],
+      "seconds": 60,
+      "primary": "两个时刻共用色标的整幅差场，有限域积分表补充净变化。"
+    }
+  ]
+}

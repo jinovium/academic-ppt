@@ -14,17 +14,50 @@ $root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
 $dest = Join-Path $root ('academic-preview-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($dest)
 $temp = Join-Path $dest 'readonly.pptx'
-$program = if ($Engine -eq 'PowerPoint') { 'PowerPoint.Application' } else { 'KWPP.Application' }
+# ProgID can be registered to WPS even with Microsoft Office installed.
+# Prefer a running Microsoft application. Do not change COM registration.
+function Get-RunningPowerPoint {
+    if (-not ('AcademicPpt.RunningOffice' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+namespace AcademicPpt {
+    public static class RunningOffice {
+        [DllImport("oleaut32.dll", PreserveSig=false)]
+        public static extern void GetActiveObject(ref Guid clsid, IntPtr reserved,
+            [MarshalAs(UnmanagedType.IUnknown)] out object application);
+    }
+}
+"@
+    }
+    $id = [Guid]'91493441-5A91-11CF-8700-00AA0060263B'
+    $instance = $null
+    try { [AcademicPpt.RunningOffice]::GetActiveObject([ref]$id, [IntPtr]::Zero, [ref]$instance) }
+    catch { return $null }
+    return $instance
+}
+
+$program = if ($Engine -eq 'WPS') { 'KWPP.Application' } else { 'PowerPoint.Application' }
 $app = $null
 $doc = $null
 try {
     Copy-Item -LiteralPath $source.FullName -Destination $temp -ErrorAction Stop
-    try { $app = New-Object -ComObject $program -ErrorAction Stop }
-    catch {
-        if ($Engine -ne 'Auto') {throw}
-        $program = 'PowerPoint.Application'
-        $app = New-Object -ComObject $program -ErrorAction Stop
+    if ($Engine -ne 'WPS') {
+        try {
+            $app = Get-RunningPowerPoint
+            if ($null -eq $app) { $app = New-Object -ComObject $program -ErrorAction Stop }
+            if ($app.Name -ne 'Microsoft PowerPoint' -or
+                !(Test-Path -LiteralPath (Join-Path $app.Path 'POWERPNT.EXE') -PathType Leaf)) {
+                throw "PowerPoint.Application resolved to $($app.Path). Open Microsoft PowerPoint and retry."
+            }
+        } catch {
+            if ($Engine -eq 'PowerPoint') { throw }
+            if ($null -ne $app) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($app) }
+            $app = $null
+            $program = 'KWPP.Application'
+        }
     }
+    if ($null -eq $app) { $app = New-Object -ComObject $program -ErrorAction Stop }
     $doc = $app.Presentations.Open($temp, -1, 0, 0)
     $height = [int][Math]::Round($Width * $doc.PageSetup.SlideHeight / $doc.PageSetup.SlideWidth)
     $count = $doc.Slides.Count
@@ -38,7 +71,7 @@ try {
             throw "Rendering failed on slide $i"
         }
     }
-    [PSCustomObject]@{Directory=$dest; Slides=$count; Width=$Width; Height=$height; ProgID=$program; ApplicationPath=$app.Path}
+    [PSCustomObject]@{Directory=$dest; Slides=$count; Width=$Width; Height=$height; ProgID=$program; ApplicationPath=$app.Path; ApplicationName=$app.Name; Version=$app.Version}
 }
 finally {
     try {
