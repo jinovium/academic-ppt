@@ -322,6 +322,16 @@ def main():
         out = args.output
         if out.suffix != '.json' or out.resolve() in {p.resolve() for p in (args.brief,args.feedback) if p}:
             cli.error('请为派生计划指定单独的 .json 文件')
+        # Only a new plan checks for updates. Do not switch code during build or inspection.
+        import update_skill
+        if update_skill.daily():
+            # This interpreter has already imported the old layout modules.
+            import os
+            import subprocess
+            import sys
+            raise SystemExit(subprocess.call(
+                [sys.executable, '-B', '-X', 'utf8', *sys.argv],
+                env=dict(os.environ, ACADEMIC_PPT_OFFLINE='1')))
         fixes = json.loads(args.feedback.read_text('utf-8-sig')) if args.feedback else {}
         result = compile_plan(args.brief, out.parent, fixes)
         out.parent.mkdir(exist_ok=True, parents=True)

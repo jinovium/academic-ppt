@@ -56,7 +56,7 @@ def check_docs():
         'calibration_assets.py', 'calibration_ppt_helpers.py', 'build_gallery_sheets.py',
         'preview.ps1', 'rehearse.py', 'academic_deck.py', 'page_planner.py',
         'test_adaptive_compositions.mjs', 'test_adaptive_output.py', 'test_page_planner.py', 'test_calibration_reflow.py',
-        'pressure_materials.py',
+        'pressure_materials.py', 'update_skill.py', 'test_skill_update.py', 'test_update_git.py',
     ]:
         check((ROOT / 'scripts' / name).is_file(), f'缺少 {name}')
     for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'white-compositions', 'same-content-compositions', 'header-comparison', 'calibration-overview', 'adaptive', 'approved-white']:
@@ -134,8 +134,17 @@ def check_pptx(file, expected, cover_only=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument('--release', action='store_true', help='另核对发布清单中的全部文件')
+    args = parser.parse_args()
     check_docs()
+    from update_skill import MANIFEST, metadata, read_json, check_local, Blocked
+    try:
+        release = metadata(read_json(ROOT/MANIFEST))
+        if args.release:
+            check_local(ROOT, release, release)
+            print('发布清单核验通过', release['version'], len(release['files']), '个文件')
+    except Blocked as exc:
+        raise ValueError(str(exc)) from exc
     check_brand()
     brief = json.loads((ROOT/'examples/pressure/brief.json').read_text('utf-8'))
     check(all(not {'kind','composition','options'}.intersection(page) for page in brief['pages']),

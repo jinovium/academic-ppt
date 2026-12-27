@@ -2,7 +2,7 @@
 
 把论文、科研原图、数据表或已有幻灯片交给 Codex，说明**讲给谁听、讲多久、希望听众弄懂什么**。`$academic-ppt` 会读图和图注，组织证据，制作可编辑的 PowerPoint，并在具备桌面版 PowerPoint 的环境中逐页渲染、检查和回修。
 
-[安装技能](#安装技能) · [准备材料](#准备材料) · [按场景调用](#按场景调用) · [查看样稿](#查看样稿) · [复现示例](#复现示例) · [检查与改稿](#检查与改稿) · [常见问题](#常见问题)
+[安装技能](#安装技能) · [自动更新](#自动更新) · [准备材料](#准备材料) · [按场景调用](#按场景调用) · [查看样稿](#查看样稿) · [复现示例](#复现示例) · [检查与改稿](#检查与改稿) · [常见问题](#常见问题)
 
 ## 第一次使用
 
@@ -49,7 +49,7 @@ python -B -X utf8 scripts/check_skill.py
 
 安装后在 Codex 输入 `$academic-ppt`。若技能列表仍未出现，重启 Codex 后再试。
 
-**通过 Git 更新**时，在实际技能目录运行 `git status --short --branch`。确认当前在 `main` 且没有未处理改动后执行以下命令。ZIP 安装的副本需重新下载并对照本地改动。
+**尚未安装更新器的旧版本**需要手动升级一次。Git 副本请在实际技能目录运行 `git status --short --branch`。确认当前在 `main` 且没有未处理改动后执行以下命令。ZIP 安装的副本需重新下载并对照本地改动。
 
 ```powershell
 git pull --ff-only origin main
@@ -59,7 +59,46 @@ python -B -X utf8 scripts/check_skill.py
 
 </details>
 
-### 制稿环境
+## 自动更新
+
+从 1.0.0 起，Git 克隆、GitHub ZIP 和 Codex 复制安装都支持更新。**默认只提醒**。要开启自动安装，直接把下面这段话发给 Codex。
+
+```text
+请为我当前使用的 $academic-ppt 开启自动更新，立即检查并安装可用的新版。
+如果本地有改动就保留并告诉我。完成后报告版本和模式。
+```
+
+**已经安装过旧版？** 如果目录里还没有 `scripts/update_skill.py`，先让 Codex 完成一次升级。可以直接发送下面这段话。
+
+```text
+请找到我正在使用的 academic-ppt，从 https://github.com/jinovium/academic-ppt
+升级到含更新器的版本。先核对本地改动并保留个人素材，不要创建两个同名技能。
+Git 干净 main 可快进。没有 Git 时先备份旧副本，核对差异后再迁移。
+通过自检后开启自动更新，并告诉我以后如何固定版本。
+```
+
+### 选择模式
+
+在实际使用的技能根目录执行下列命令之一。设置按本机、安装位置分别保存，其他使用者不受影响。
+
+| 希望怎样更新 | 命令 | 行为 |
+| --- | --- | --- |
+| 只提醒（默认） | `python -B scripts/update_skill.py mode notify` | 有新版时提示，继续使用本地版 |
+| 自动安装 | `python -B scripts/update_skill.py mode auto` | 当天首次检查时自动安装通过校验的新版 |
+| 固定版本 | `python -B scripts/update_skill.py mode pinned` | 停止本更新器联网和安装，适合答辩前锁定当前副本 |
+
+```powershell
+python -B scripts/update_skill.py status  # 仅查看本地版本、模式和配置位置
+python -B scripts/update_skill.py check   # 立即检查版本和更新说明，不安装
+python -B scripts/update_skill.py apply   # 立即更新一次，保留原有模式
+```
+
+- **什么时候检查**　新制稿开始时按本地日期每天最多自动尝试一次。直接使用 `academic_deck.py plan` 也会触发。无需后台服务。切换模式保留当天记录。显式 `check` 和 `apply` 可跳过当天缓存，固定模式先切回 `notify` 或 `auto`。固定只约束本更新器，手动 Git 操作仍然有效。
+- **离线与复现**　`inspect`、`build`、自检和只读审阅均不触发更新。断网时继续用原版。临时禁用可在当前 PowerShell 会话设置 `$env:ACADEMIC_PPT_OFFLINE = '1'`，结束后用 `Remove-Item Env:ACADEMIC_PPT_OFFLINE` 恢复。无需改变长期模式。
+- **更新来源**　只向本仓库请求[发布清单](release.json)和更新包。自动安装意味着信任本仓库未来发布的代码。更新器不会上传研究材料或本地改动。配置与每日检查记录存放在用户目录下的 `.academic-ppt` 中，不写入技能仓库。
+- **保护现有文件**　Git 要求官方源、干净的 `main` 分支且能快进。普通文件夹只更新清单管理的文件。发现本地修改、新文件重名或清单不符会停止安装。新版先在临时目录核验文件摘要，运行 `check_skill.py`，再试启动制稿入口和更新器。普通副本写入失败时会尝试按备份恢复。看到 `blocked` 请核对提示，不要强制覆盖个人修改。
+
+## 制稿环境
 
 | 想做什么 | 需要什么 |
 | --- | --- |
@@ -253,3 +292,20 @@ python -B -X utf8 scripts/rehearse.py "$job/final.pptx" --main-end 8 --minutes 6
 - [技能规则](SKILL.md) · [自主制稿流程](references/adaptive.md) · [模板处理与检查](references/production.md)
 - [九类构图说明](references/directions.md) · [图文组织](references/layouts.md) · [学术会议与答辩观察](references/observations.md)
 - [页面规划器](scripts/page_planner.py) · [PPTX 生成入口](scripts/academic_deck.py) · [证据对比](scripts/compare_evidence.py) · [成品回读](scripts/test_adaptive_output.py)
+
+
+## 发布版本
+
+仅供仓库维护者。用户端通过 `main` 的 [release.json](release.json) 识别正式版本，版本号按三段数字比较。单独推送代码不会触发已安装副本升级。每次发布先审阅并暂存对应的公开改动，确认没有本机路径、私人素材或未提交的生成源，再在仓库根目录执行。下面的版本号与说明仅为示例。
+
+```powershell
+python -B scripts/update_skill.py release 1.0.1 "改进多工况图例的对齐"
+python -B scripts/check_skill.py --release
+python -B scripts/test_skill_update.py
+python -B scripts/test_update_git.py
+git add -- release.json
+git diff --cached --check
+git diff --cached --stat
+```
+
+核对无误后把清单和对应改动一并提交到 `main`，再检查远端版本。清单记录公开文件摘要和该版本变更，后续可从 [GitHub 历史](https://github.com/jinovium/academic-ppt/commits/main/release.json) 回查。发布命令只在本地生成清单，不代替提交或推送。
