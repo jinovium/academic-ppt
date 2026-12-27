@@ -4,7 +4,7 @@
 
 ## 普通任务
 
-先按[自主制稿流程](adaptive.md)把材料读成页面任务与证据关系，再从同一份页面计划生成成品并核对。下面的固定构图代码供了解已有接口或用户指定版式时使用。优先沿用已有生成源，避免另起一份正文。
+先按[自主制稿流程](adaptive.md)把材料读成页面任务与证据关系，再从同一份页面计划生成成品并核对。下面的固定构图代码供了解已有接口或用户指定版式时使用。优先沿用已有生成源，避免另起一份正文。对照[白底实渲页](gallery/approved-white.png)同时检查材料分量和阅读顺序。普通页撤去固定总结栏，按证据重新分配释放的空间。
 
 ## 模板处理
 
@@ -14,7 +14,7 @@
 python -X utf8 scripts/template.py inspect "学校原稿.pptx"
 ```
 
-默认路径从 [HEU 双页母本](../assets/heu-bookends.pptx)导入，先保留两页，新增正文后将末页移到最后。原生首尾不得重画。学校改版或用户另给原稿时，直接适配其原有对象，勿对其他模板运行 HEU 专用还原。重排旧稿保留当次指定的首尾及内容范围。
+默认路径从 [HEU 双页母本](../assets/heu-bookends.pptx)导入，先保留两页，新增正文后将末页移到最后。原生首尾不得重画。学校改版或用户另给原稿时，直接适配其原有对象，勿对其他模板运行 HEU 专用还原。重排旧稿保留当次指定的首尾及内容范围。academic_deck.py 的内置写入器专用于哈工程双页母本。其他学校使用其模板工作副本，核对真实校标与主题、页面尺寸及字段映射，沿用同一计划在原生成源中适配写入器，再与原模板同尺寸实渲比对。
 
 ## 内容排版
 
@@ -51,7 +51,7 @@ finish()
 - **页眉与正文解耦**。页眉方案定义在 [header-profiles.json](../assets/header-profiles.json) 并由 JS 端的 [header-profiles.mjs](../scripts/header-profiles.mjs) 与 Python 端的 [header_profiles_py.py](../scripts/header_profiles_py.py) 1∶1 镜像解析。传入 `header: 'heu-reference'`（默认候选）或 `'formal-academic'`，也可调用 `headerProfile(base, patch)` 定制参数。常规正文页推荐“章节标签 + 简短单行页题 + 校标”，并将共用工况、图注限定与完整结论分配到按需条件栏、图表标题和正文分析区；代码层面保留 `resolveHeader` 两阶段行数/高度/安全距兜底保护与 `HeaderFitError` 拒绝静默溢出。`assertNoHeaderCollision` 拦截声明的 `frame.areas` 与页眉/页脚的重叠（后续单独加入的正文图形对象仍须沿用返回的 `body` 区域并复查实渲）。未指定 `header` 时完全保留旧版 `journal`/`night`/`feature` 兼容行为。可选开发用边界测试见 [test_header_adaptation.mjs](../scripts/test_header_adaptation.mjs) 与 [render_js_header_regression.py](../scripts/render_js_header_regression.py)（由开发按需手动运行，`check_skill.py` 仅运行 Python 端检查，不自动运行 Node.js 脚本）。
 - **统一纯白正文与九类可调用空间构图**。`defaultDirections` 包含三套纯白 `#FFFFFF` 正文起点（`journal`、`analytic`、`editorial`），所有表格表头与单元格均采用纯白 `#FFFFFF` 配深色文字与细线，历史 `night`/`feature` 仅保留供旧稿显式复现，默认选择器不启用。九类空间骨架（`hero-figure`、`condition-matrix`、`temporal-linked`、`paired-comparison`、`derivation-ladder`、`center-callout`、`literature-matrix`、`validation-stack`、`roadmap-swimlane`）由 [compositions.mjs](../scripts/compositions.mjs) 与 [compositions_py.py](../scripts/compositions_py.py) 双端实现，几何边界测试见 [test_compositions.mjs](../scripts/test_compositions.mjs)。
 - **白底构图库生成源、纯白填充审计与跨平台中文字体检查**。仓库提供独立可复现的生成器 [build_calibration_deck.py](../scripts/build_calibration_deck.py)（分册模块 [calibration_slides_a.py](../scripts/calibration_slides_a.py) 与 [calibration_slides_b.py](../scripts/calibration_slides_b.py)），固定原生首尾母本、同一正式页眉 `heu-reference` 与 `#FFFFFF` 白底生成 11 页构图库 PPTX（含第 2/3 页同源双构图对照），并可由 [audit_white_deck.py](../scripts/audit_white_deck.py) 核验母版遮挡开关、形状、单元格与图表背景全为纯白，由 [build_gallery_sheets.py](../scripts/build_gallery_sheets.py) 从实渲单页合成总览。绘图前由 [calibration_assets.py](../scripts/calibration_assets.py) 的 `configure_cjk_font()` 自动检索可用 CJK 字体并拦截缺字警告。
-- **重排或切换**。同一稿可多次调用 createDesign，使用独立的命名版式，不覆盖学校主题。每页给 frame 传入对象可改版。box 数组按左、上、宽、高填写。fields 为可选色块，rules 为可选横竖线，areas 为自定义命名图文区。用 null 撤去页码、区域或其他可选项，数组整体替换。只在有值时放 title、section、notice 等原生占位符。extra 的键可与 frame 中自定义文字位置对应。不要用空占位符占位置。校准示例的声明可以自由定位，但须可见。改变底色时一并检查字色、图表衬底与网格。
+- **重排或切换**。同一稿可多次调用 createDesign，使用独立的命名版式，不覆盖学校主题。每页给 frame 传入对象可改版。box 数组按左、上、宽、高填写。fields 为可选色块，rules 为可选横竖线，areas 为自定义命名图文区。用 null 撤去页码、区域或其他可选项，数组整体替换。只在有值时放 title、section、notice 等原生占位符。extra 的键可与 frame 中自定义文字位置对应。不要用空占位符占位置。校准示例的声明可以自由定位，但须可见。正文底色和非数据装饰固定为纯白，核对图表衬底与网格。
 - **排内容**。自由指定图形范围，或将 rows、columns 用在局部。文本、表格、公式、图表数据和图例在相应页原生编辑。表格支持不同列宽、行高、数字列和单格强调。axes 只处理坐标范围、轴线、网格和底色，曲线名、颜色映射、单位、图例和点值从内容源传入。keepUnits 可给数字与单位加不换行空格，另传单位数组可替换默认单位表。仅用于普通正文。细看公式、百分号与科学记数法断行。
 - **兼容旧稿**。createBandedLayout 及旧导入名 createAcademicLayout 保留章节横条稿的再生成能力。[早期场景函数](../scripts/defense-layout.mjs)配套早期示例。保留已用的接口不限制新稿设计。
 
@@ -76,7 +76,7 @@ python -X utf8 scripts/template.py restore "草稿.pptx" --fields "字段.json" 
 python -X utf8 scripts/template.py verify "成品.pptx" --fields "字段.json"
 python -X utf8 scripts/check_deck.py "成品.pptx"
 python -X utf8 scripts/rehearse.py "成品.pptx" --main-end 6 --minutes 4 --evidence 2 3 4 5
-.\scripts\preview.ps1 -Path "成品.pptx" -Engine PowerPoint -Width 1920
+.\scripts\preview.ps1 -Path "成品.pptx" -Engine PowerPoint -CheckText -Width 1920
 ```
 
 对哈工程母本可加像素比对。用装有 Pillow 的 Python，在同一程序和尺寸下先导出双页母本与成品的首尾 PNG。传参顺序均为原图在前、成品在后。若原图来自登记过的 28 页原件，再加 `--original "原件.pptx"`。输出只排除内容实际变更的原字段框，框外差异或替换未显示会报错。先看差异位置，再检查框内是否挤压、溢出或遮挡。其他学校按真实区域比对。
@@ -87,4 +87,4 @@ python -X utf8 scripts/template.py compare "成品.pptx" --fields "字段.json" 
 
 - [结构检查](../scripts/check_deck.py)按放映顺序检查引用、图片、表格、工作簿，列出正文中的原生公式和对象数。可加 `--pages 6` 核页数、`--workbooks` 要求常规图表带表、`--demo` 确认首尾之间每页有演示标记。参数由任务决定。无页数配额。越界检查考虑旋转，原模板两幅阴影图分别旋转 90°、270°，须看旋转后边界。外框不能证明内部文字或母版不冲突。
 - [讲述检查](../scripts/rehearse.py)单传文件名可只读盘点。按本稿替换页码与时限。来源段标记不能证明出处正确，讲述预算不代表实测。
-- Windows 上[导出预览](../scripts/preview.ps1)复制本地 PPTX，优先以 Microsoft PowerPoint 的 COM 接口打开独立只读副本。显式指定 PowerPoint 时核实应用身份，禁止静默切至 WPS。只关闭本次副本，返回图片目录。可传 -OutputRoot、-Width、-Engine。以 ApplicationPath 判断实际渲染软件。校色、母版、原图、首尾、公式、图表和体量仍需[人工看图](design.md#九项验收)。
+- Windows 上[导出预览](../scripts/preview.ps1)复制本地 PPTX，优先以 Microsoft PowerPoint 的 COM 接口打开独立只读副本。显式指定 PowerPoint 时核实应用身份，禁止静默切至 WPS。只关闭本次副本，返回图片目录。传入 -Engine PowerPoint -CheckText 后，导出时检测原生首尾之间常规文本框和表格单元格的 TextRange 实际宽高。超过容器 1.5 pt 会中止并指出对象。它不判断文字语义、图表内部排版、组合对象或公式显示效果。必须看单页和局部，发现问题后回写源或反馈并重做。以 ApplicationPath 判断实际渲染软件。校色、母版、原图、首尾、公式、图表和体量仍需[人工看图](design.md#九项验收)。

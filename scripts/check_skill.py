@@ -59,7 +59,7 @@ def check_docs():
         'pressure_materials.py',
     ]:
         check((ROOT / 'scripts' / name).is_file(), f'缺少 {name}')
-    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'white-compositions', 'same-content-compositions', 'header-comparison', 'calibration-overview', 'adaptive']:
+    for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'white-compositions', 'same-content-compositions', 'header-comparison', 'calibration-overview', 'adaptive', 'approved-white']:
         with (ROOT / 'references/gallery' / (img + '.png')).open('rb') as file:
             check(file.read(8) == b'\x89PNG\r\n\x1a\n', f'图片格式异常 {img}')
     print('技能入口、脚本、本地链接及参考图检查通过')
@@ -67,8 +67,13 @@ def check_docs():
 
 def check_brand():
     files = [(PAIR, BRAND['templateSha256']),
-             (ROOT / 'assets' / BRAND['reference'], BRAND['referenceSha256']),
+             (ROOT / 'assets' / BRAND['publicRender'], BRAND['publicRenderSha256']),
+             (ROOT / 'assets' / BRAND['archivedReference'], BRAND['archivedReferenceSha256']),
              (ROOT / 'assets' / BRAND['logo'], BRAND['logoSha256'])]
+    local = ROOT / 'assets' / BRAND['reference']
+    if local.is_file():
+        files.append((local, BRAND['referenceSha256']))
+    print('白底参考图', '本地确认图和公开实页' if local.is_file() else '公开自制实页')
     for path, expected in files:
         check(hashlib.sha256(path.read_bytes()).hexdigest() == expected, f'请核对资产版本 {path.name}')
     hp = json.loads((ROOT / 'assets' / BRAND['headerProfiles']).read_text('utf-8'))
@@ -86,7 +91,7 @@ def check_brand():
     check(any('请各位老师指正' in s['runs'] for s in closing), '结束页与所选母本不一致')
     _, issues, review = inspect_deck(PAIR, count=2)
     check(not issues and not review, str(issues+review))
-    print('已确认单页、校色、模板首尾对象和原生字段检查通过')
+    print('参考资产、校色、模板首尾对象和原生字段检查通过')
 
 
 def check_pptx(file, expected, cover_only=False):

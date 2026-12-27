@@ -8,13 +8,13 @@ import {rect,rows,columns} from './academic-layout.mjs';
 const box=(l,t,w,h)=>rect(Math.round(l*10)/10,Math.round(t*10)/10,Math.round(w*10)/10,Math.round(h*10)/10);
 
 export const compositionCatalog={
-  'hero-figure':{name:'主图统领',reading:'大主图识现象 → 右侧窄栏查曲线与读数 → 底部通栏收束机理与边界'},
+  'hero-figure':{name:'主图统领',reading:'大主图识现象 → 右侧窄栏查曲线与读数 → 对照机理分析与边界'},
   'condition-matrix':{name:'多工况矩阵',reading:'顶行读共用条件 → 左全高矩阵横纵比对 → 右纵列查曲线、定量表与解释'},
   'temporal-linked':{name:'时序联动',reading:'顶行条件 → 上部通栏按时间轴横向读演化 → 下左对齐时间曲线 → 下右查表与分析'},
-  'paired-comparison':{name:'双方案逐项对照',reading:'左右双轨按证据层逐级横向对照（分布 → 响应）→ 底部通栏汇总差异与代价'},
-  'derivation-ladder':{name:'公式推导阶梯',reading:'自上而下按推导阶梯推进，每阶左读方程、右核物理含义或几何参数 → 底栏查假设'},
-  'center-callout':{name:'中心示意展开',reading:'锚定居中系统/几何主图 → 沿引线分读左右编号局部模块 → 底栏核对全域定量口径'},
-  'literature-matrix':{name:'文献证据矩阵',reading:'顶部明确核心问题 → 中部通栏主表按维度纵横比对 → 底部双栏归纳缺口与切入点'},
+  'paired-comparison':{name:'双方案逐项对照',reading:'左右双轨按证据层逐级横向对照（分布 → 响应）→ 逐项核查差异与代价'},
+  'derivation-ladder':{name:'公式推导阶梯',reading:'自上而下按推导阶梯推进，每阶左读方程、右核物理含义或几何参数 → 核对各步假设'},
+  'center-callout':{name:'中心示意展开',reading:'锚定居中系统/几何主图 → 沿引线分读左右编号局部模块 → 对照全域定量口径'},
+  'literature-matrix':{name:'文献证据矩阵',reading:'顶部明确核心问题 → 中部通栏主表按维度纵横比对 → 对照缺口与切入点'},
   'validation-stack':{name:'验证纵向对齐',reading:'上部基准对照与中部残差曲线共用横轴上下定位 → 右侧与下部查统计量及适用范围'},
   'roadmap-swimlane':{name:'技术路线泳道',reading:'横向按阶段推进、纵向分并行任务泳道追踪交汇依赖 → 右端核对交付物与判据'}
 };
@@ -31,7 +31,10 @@ function valid(b){
 
 /**
  * Ratios apply to the available span after gutters. Omit optional data by
- * passing an empty list or a false flag. Derived grid and tableCols describe
+ * passing an empty list or a false flag. bottom:false reclaims the legacy
+ * summary band without dropping conditions, side panels or validation stats.
+ * curveNotesShare reserves space under each existing temporal response curve.
+ * Derived grid and tableCols describe
  * subdivisions of an existing region; they are not additional panels.
  */
 export function composeBody(kind,bodyArea,opts={}){
@@ -84,6 +87,16 @@ export function composeBody(kind,bodyArea,opts={}){
     keys.forEach((k,i)=>{z[k]=regions[i];});
   };
 
+  const bottom=flag('bottom');
+  // Two explicit weights or the old three are valid without a footer.
+  // Transfer the old footer weight to the evidence band, preserving the header.
+  const bands=(defaults,gutter)=>{
+    if(!bottom&&Array.isArray(opts.rowWeights)&&opts.rowWeights.length===2)
+      return rs(b,weights('rowWeights',defaults.slice(0,2)),gutter);
+    const ws=weights('rowWeights',defaults);
+    return rs(b,bottom?ws:[ws[0],ws[1]+ws[2]],gutter);
+  };
+
   if(['condition-matrix','temporal-linked'].includes(kind)){
     const ch=number(read('conditionHeight',24),'conditionHeight');
     if(ch){
@@ -93,19 +106,20 @@ export function composeBody(kind,bodyArea,opts={}){
   }
   switch(kind){
     case 'hero-figure':{
-      const [upper,summary]=rs(b,ratio('upperShare',.75),14);
+      const [upper,summary]=bottom?rs(b,ratio('upperShare',.75),14):[b];
       const defaults={auxChart:58,readout:42}, rail=items('rail',defaults);
       const pct=share('heroShare',.68,true);
       if(rail.length&&pct<100){
         const [hero,right]=cs(upper,[pct,100-pct],18);
         z.hero=hero;
         fill(right,rail,defaults,'railWeights',12);
-        if(rail.length===1)result.reading='定位主图 → 核查右侧辅助证据 → 底部分析与边界';
+        if(rail.length===1)result.reading='定位主图 → 核查右侧辅助证据 → 结合相邻分析核查边界';
       }else{
         z.hero=upper;
-        result.reading='通栏主图识别现象 → 底部分析与边界';
+        result.reading='通栏主图识别现象 → 结合相邻分析核查边界';
       }
-      z.summary=summary;
+      if(summary)z.summary=summary;
+      else result.reading=rail.length&&pct<100?'定位主图 → 核查右侧辅助证据':'通栏主图识别现象';
       break;
     }
     case 'condition-matrix':{
@@ -120,12 +134,18 @@ export function composeBody(kind,bodyArea,opts={}){
     }
     case 'temporal-linked':{
       const n=count('curves',2,0,2);
+      const notes=number(read('curveNotesShare',0),'curveNotesShare');
+      if(notes>.9)throw Error('curveNotesShare 比例须在 0 到 0.9 之间');
       const defaults={table:52,analysis:48},quant=items('quantItems',defaults);
       if(n||quant.length){
         const [timeline,lower]=rs(b,ratio('timelineShare',.45),12);
         z.timeline=timeline;
         const [charts,data]=n&&quant.length?cs(lower,ratio('curvesShare',.54),16):[lower,lower];
-        if(n)cs(charts,ones(n),10).forEach((chart,i)=>{z[i?'curveBot':'curveTop']=chart;});
+        if(n)cs(charts,ones(n),10).forEach((pane,i)=>{
+          const key=i?'curveBot':'curveTop';
+          if(notes)[z[key],z[key+'Notes']]=rs(pane,[1-notes,notes],8);
+          else z[key]=pane;
+        });
         if(quant.length)fill(data,quant,defaults,'quantWeights',10);
       }else z.timeline=b;
       if(adaptive)result.reading='沿真实时刻读演化'+(n?' → 对应响应曲线':'')+(quant.length?' → 核查下方定量解释':'');
@@ -134,7 +154,7 @@ export function composeBody(kind,bodyArea,opts={}){
     case 'paired-comparison':{
       const n=count('tiers',2);
       let tiers=b,summary;
-      if(flag('summary'))[tiers,summary]=rs(b,ratio('upperShare',.68),14);
+      if(flag('summary')&&bottom)[tiers,summary]=rs(b,ratio('upperShare',.68),14);
       const tierRows=rs(tiers,weights('tierWeights',n===2?[52,48]:ones(n)),12);
       const pairs=tierRows.map(r=>{const [left,right]=cs(r,[1,1],24);return {left,right};});
       if(has('tiers'))z.tiers=pairs;
@@ -148,19 +168,24 @@ export function composeBody(kind,bodyArea,opts={}){
       break;
     }
     case 'derivation-ladder':{
-      const n=count('steps',3),pct=share('ladderShare',.87);
-      const ws=weights('stepWeights',ones(n)),total=ws.reduce((a,b)=>a+b,0);
-      const levels=rs(b,[...ws.map(v=>pct*v/total),100-pct],10);
-      const assumptions=levels.pop();
+      const n=count('steps',3);
+      let heights=weights('stepWeights',ones(n));
+      if(bottom){
+        const pct=share('ladderShare',.87),total=heights.reduce((a,b)=>a+b,0);
+        heights=[...heights.map(v=>pct*v/total),100-pct];
+      }
+      const levels=rs(b,heights,10);
+      const assumptions=bottom?levels.pop():null;
       levels.forEach((row,i)=>{
         const [step,eq,note]=cs(row,weights('rungWeights',[7,43,50]),14);
         z['rung'+(i+1)]={row,step,eq,note};
       });
-      z.assumptions=assumptions;
+      if(assumptions)z.assumptions=assumptions;
+      else result.reading='自上而下推导 → 逐步对照方程、物理含义和参数';
       break;
     }
     case 'center-callout':{
-      const [arena,datum]=rs(b,ratio('arenaShare',.85),12);
+      const [arena,datum]=bottom?rs(b,ratio('arenaShare',.85),12):[b];
       const left=count('leftCount',2,0),right=count('rightCount',2,0);
       const pct=share('centerShare',.48);
       const edge=(100-pct)/Math.max(1,Number(!!left)+Number(!!right));
@@ -171,15 +196,17 @@ export function composeBody(kind,bodyArea,opts={}){
           z[side+(['Top','Bot'][i]??(i+1))]=area;
         });
       }
-      z.datum=datum;
-      if(!left||!right)result.reading='定位几何主图 → 核对测点与边界';
+      if(datum)z.datum=datum;
+      if(!bottom||!left||!right)result.reading='定位几何主图 → 核对测点与边界';
       break;
     }
     case 'literature-matrix':{
-      const [question,matrix,low]=rs(b,weights('rowWeights',[11,68,21]),12);
+      const [question,matrix,low]=bands([11,68,21],12);
       z.question=question;z.matrix=matrix;
-      [z.gap,z.entry]=cs(low,ratio('gapShare',.5),24);
-      result.spineX=(z.gap.left+z.gap.width+z.entry.left)/2;
+      if(low){
+        [z.gap,z.entry]=cs(low,ratio('gapShare',.5),24);
+        result.spineX=(z.gap.left+z.gap.width+z.entry.left)/2;
+      }else result.reading='核对核心问题 → 按相同维度比对各行证据';
       break;
     }
     case 'validation-stack':{
@@ -196,14 +223,14 @@ export function composeBody(kind,bodyArea,opts={}){
     }
     case 'roadmap-swimlane':{
       const stages=count('stages',4),lanes=count('lanes',3);
-      const [stageHead,arena,footer]=rs(b,weights('rowWeights',[9,79,12]),8);
+      const [stageHead,arena,footer]=bands([9,79,12],8);
       const cw=weights('columnWeights',[14,...Array(stages).fill(72/stages),14]);
       z.stageHead=stageHead;z.headCols=cs(stageHead,cw,10);
       z.lanes=rs(arena,weights('laneWeights',ones(lanes)),10).map(row=>{
         const parts=cs(row,cw,10);
         return {row,label:parts[0],stages:parts.slice(1,-1),deliverable:parts.at(-1)};
       });
-      z.footer=footer;
+      if(footer)z.footer=footer;
       break;
     }
   }

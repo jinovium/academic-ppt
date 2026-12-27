@@ -9,8 +9,23 @@ import {fileURLToPath} from 'node:url';
 import {DEFAULT_HEADER_PROFILE,composeBody,compositionCatalog,createDesign} from './visual-design.mjs';
 
 const body=[24,88,1232,590];
+const bottomRegions={
+  'hero-figure':['summary'],'center-callout':['datum'],'derivation-ladder':['assumptions'],
+  'roadmap-swimlane':['footer'],'paired-comparison':['summaryTable'],'literature-matrix':['gap','entry']
+};
 const examples=[
   ...Object.keys(compositionCatalog).map(kind=>[kind,{}]),
+  ...Object.keys(compositionCatalog).map(kind=>[kind,{bottom:false,rowGap:7}]),
+  ['hero-figure',{bottom:false,rail:[]}],
+  ['literature-matrix',{bottom:false,rowWeights:[10,63,27],tableWeights:[2,3,5]}],
+  ['roadmap-swimlane',{bottom:false,rowWeights:[1,9],lanes:2,stages:3}],
+  ['derivation-ladder',{bottom:false,steps:2,stepWeights:[2,1],rowGap:5}],
+  ['paired-comparison',{bottom:true,tiers:1,tableWeights:[1,2]}],
+  ['temporal-linked',{bottom:false,curves:2,curveNotesShare:.27,rowGap:6,quantItems:['table']}],
+  ['temporal-linked',{curves:1,curveNotesShare:.24,conditionHeight:0,quantItems:[]}],
+  ['temporal-linked',{curves:2,curveNotesShare:.9,rowGap:0,quantItems:[]}],
+  ['temporal-linked',{curves:1,curveNotesShare:0}],
+  ['temporal-linked',{curves:0,curveNotesShare:.2,quantItems:[]}],
   ['hero-figure',{rail:[],upperShare:.63}],
   ['hero-figure',{heroShare:1}],
   ['hero-figure',{heroShare:.7,rail:['readout'],rowGap:0,colGap:20}],
@@ -34,6 +49,9 @@ const examples=[
   ['roadmap-swimlane',{lanes:2,stages:5,columnWeights:[2,1,1,2,1,1,2],laneWeights:[1,2]}]
 ];
 const invalid=[
+  ['hero-figure',{bottom:0}],['paired-comparison',{bottom:'false'}],
+  ['temporal-linked',{curveNotesShare:-.1}],['temporal-linked',{curveNotesShare:.91}],
+  ['temporal-linked',{curveNotesShare:'0.2'}],['roadmap-swimlane',{bottom:false,rowWeights:[1]}],
   ['hero-figure',{upperShare:1}],['hero-figure',{rail:['unknown']}],
   ['hero-figure',{rail:['auxChart','auxChart']}],['hero-figure',{railWeights:[3]}],
   ['condition-matrix',{conditionHeight:600}],['condition-matrix',{sideItems:[],tableWeights:[1]}],
@@ -107,6 +125,33 @@ for(const [i,[kind,options]] of examples.entries()){
     if(p.grid)disjointWithin(p.grid,z.matrix??z.timeline);
     if(p.tableCols)disjointWithin(p.tableCols,z.table??z.summaryTable??z.statsTable??z.matrix);
     function near(a,b){assert.ok(Math.abs(a-b)<=.2,kind+' '+a+' vs '+b);}
+    for(const key of bottomRegions[kind]??[]){
+      if(options.bottom===false)assert.ok(!Object.hasOwn(z,key));
+      else if(options.summary!==false)assert.ok(z[key]);
+    }
+    if(options.bottom===false){
+      const last={
+        'hero-figure':z.hero,'condition-matrix':z.matrix,'temporal-linked':z.curveBotNotes??z.curveBot,
+        'paired-comparison':z.leftMid,'derivation-ladder':(z.rung3??z.rung2)?.row,'center-callout':z.center,
+        'literature-matrix':z.matrix,'validation-stack':z.statsTable,'roadmap-swimlane':z.lanes?.at(-1).row
+      }[kind];
+      near(last[1]+last[3],body[1]+body[3]);
+      if(kind==='condition-matrix')assert.ok(z.condition&&z.table&&z.analysis);
+      if(kind==='temporal-linked')assert.ok(z.condition&&z.table);
+      if(kind==='validation-stack')assert.ok(z.statsTable&&z.diag);
+      if(kind==='literature-matrix'&&options.rowWeights)near(z.matrix[3],(body[3]-12)*.90);
+      if(kind==='roadmap-swimlane'&&options.rowWeights)near(z.stageHead[3],(body[3]-8)*.1);
+    }
+    if(kind==='temporal-linked'){
+      for(const key of ['curveTop','curveBot']){
+        const curve=z[key],notes=z[key+'Notes'];
+        if(!curve||!options.curveNotesShare){assert.ok(!notes);continue;}
+        near(curve[0],notes[0]);near(curve[2],notes[2]);
+        near(notes[1]-curve[1]-curve[3],options.rowGap??options.gap??8);
+        near(notes[3],(notes[3]+curve[3])*options.curveNotesShare);
+        near(notes[1]+notes[3],body[1]+body[3]);
+      }
+    }
     if(options.heroShare&&options.rail?.length){
       near(z.hero[2],(body[2]-options.colGap)*options.heroShare);
       near(z.readout[3],z.hero[3]);
@@ -157,7 +202,8 @@ const layouts=[],slides=[],images=[];
 const p={
   masters:{add:()=>({id:1})},
   layouts:{add(){
-    const l={id:layouts.length,setParentLayoutId(){},background:{},shapes:{add(){}},
+    const l={id:layouts.length,setParentLayoutId(){},background:{},decorations:[],
+      shapes:{add(item){l.decorations.push(item);}},
       images:{add(i){images.push(i);}}};
     layouts.push(l);
     return l;
@@ -179,11 +225,21 @@ assert.deepEqual(normalized(first.compositionArea),plan.area);
 assert.equal(first.skeleton.zones.timeline.top,plan.area[1]);
 assert.equal(first.skeleton.zones.curveTop.width,body[2]);
 assert.equal(first.skeleton.grid[0].length,6);
-assert.equal(design.page({plan,composition:'hero-figure',compositionOpts:{rail:[]}}).skeleton.zones.hero.width,body[2]);
-assert.equal(design.page({title:'旧版',composition:'paired-comparison'}).skeleton.kind,'paired-comparison');
+for(const {position:r} of layouts[0].decorations){
+  assert.ok(r.top+r.height<=body[1]||r.top>=body[1]+body[3],'formal layout decoration entered the body');
+}
+const hero=design.page({plan,composition:'hero-figure',compositionOpts:{rail:[]}});
+assert.deepEqual(normalized(hero.skeleton.zones.hero),plan.area);
+assert.ok(!hero.skeleton.zones.summary);
+const paired={...plan,kind:'paired-comparison',options:{tiers:1}};
+assert.ok(!design.page({plan:paired}).skeleton.zones.summaryTable);
+assert.ok(design.page({plan:{...paired,table:{rows:[['方案','响应'],['甲','1']]}}}).skeleton.zones.summaryTable);
+assert.ok(design.page({plan:{...paired,options:{bottom:true}}}).skeleton.zones.summaryTable);
+assert.ok(design.page({title:'旧版',composition:'paired-comparison'}).skeleton.zones.summaryTable);
+const beforeErrors=slides.length;
 assert.throws(()=>design.page({plan:{...plan,area:[0,0,1200,600]}}));
 assert.throws(()=>design.page({plan:{...plan,options:{curves:5}}}));
 assert.throws(()=>design.page({plan,frame:{paper:'#fffff0'}}));
 assert.throws(()=>createDesign(p,slots,'night').page({plan}));
-assert.equal(slides.length,3);
+assert.equal(slides.length,beforeErrors);
 console.log('ADAPTIVE_COMPOSITIONS_OK: '+examples.length+' cross-engine layouts, '+invalid.length+' invalid options, plan/legacy page calls.');

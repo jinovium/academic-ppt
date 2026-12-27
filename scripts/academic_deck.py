@@ -8,42 +8,57 @@ from xml.sax.saxutils import escape
 
 from pptx import Presentation
 from pptx.util import Pt
+from pptx.enum.text import MSO_AUTO_SIZE
+from pptx.enum.chart import XL_DATA_LABEL_POSITION
 
 import calibration_ppt_helpers as h
 import template as tpl
 from build_calibration_deck import BOOKENDS, move_slide_to_end, update_cover_fields
-from calibration_slides_a import add_blank_slide, fit_pic, open_heading
+from calibration_slides_a import add_blank_slide, fit_pic
 from compositions_py import compose_body, split_cols, split_rows
-from header_profiles_py import measure_wrapped
+from page_planner import (flow, ink_width, ensure_fit, table_heights, paragraphs, phase_spans,
+                          chart_height, PARA_GAP, BODY_PT, PHASE_H)
 from page_planner import compile_plan, digest, inventory, notes, read_csv
 
 BLUE, INK = '#004EA2', '#142B40'
 
 
 def text(slide, box, s, pt=14, bold=False, color=INK, align='left', **kw):
-    size = measure_wrapped(s, box[2], pt, line_spacing=1.32, pad_x=0, pad_y=0)
-    if size['totalHeight'] > box[3]+4:
-        print(f"复核换行 {s[:25]}，估高 {size['totalHeight']:.0f}，可用 {box[3]:.0f}")
-    h.add_textbox(slide, box, h.keep_units(s), pt=pt, bold=bold, color=color, align=align,
-                  pad=(0, 0, 0, 0), line_spacing=1.07, name=s[:26], **kw)
+    wrapped, pitch, need = flow(s,box[2],pt,bold)
+    ensure_fit(need,box[3],s[:24])
+    tb = h.add_textbox(slide, box, wrapped, pt=pt, bold=bold, color=color, align=align,
+                       pad=(0,0,0,0), line_spacing=Pt(pitch*.75), name=s[:26], **kw)
+    tf = tb.text_frame
+    tf.auto_size = MSO_AUTO_SIZE.NONE
+    tf.word_wrap = False
+    for para in tf.paragraphs:
+        para.space_before = para.space_after = Pt(0)
 
 
-def heading(slide, box, num, s):
+def heading(slide, box, num, s, ruled=True):
     x, y, w, ht = box
-    open_heading(slide, [x, y, w, 29], f'{num:02}', s, pt=13.5)
+    text(slide, [x,y,29,28], f'{num:02}', 14, True, BLUE, font='Bahnschrift')
+    text(slide, [x+30,y,w-30,28], s, 14, True, BLUE)
+    if ruled:
+        h.add_rule(slide,x,y+30,x+w,y+30,.65,'#9BB5D1',name='分区标题细线')
     return [x, y+34, w, ht-34]
 
 
-def explain(slide, box, parts, pt=14, columns=False):
+def explain(slide, box, parts, pt=BODY_PT, columns=False):
     if not parts:
         return
     if columns:
         for section, pair in zip(split_cols(box, [1]*len(parts), 28), parts):
             explain(slide, section, [pair], pt)
         return
-    heights = [measure_wrapped(a+'　'+b, box[2], pt, pad_x=0)['lineCount'] for a, b in parts]
-    for sub, (a, b) in zip(split_rows(box, heights, 4), parts):
-        text(slide, sub, a+'　'+b, pt, highlights=[(a, BLUE, True)])
+    heights, needed = paragraphs(parts, box[2], pt)
+    ensure_fit(needed,box[3],f'分析区 {parts[0][0]}')
+    gap = PARA_GAP+min(12,max(0,box[3]-needed)/max(1,len(parts)-1))
+    spare = max(0,box[3]-sum(heights)-gap*(len(parts)-1))
+    y = box[1]+spare*.45
+    for ht, (a,b) in zip(heights,parts):
+        text(slide, [box[0],y,box[2],ht], a+'　'+b, pt, highlights=[(a,BLUE,True)])
+        y += ht+gap
 
 
 def figure(slide, root, item, box):
@@ -56,19 +71,20 @@ def figure(slide, root, item, box):
     picture = fit_pic(slide, root/item['file'], box, name='证据/'+Path(item['file']).name)
     picture._element.nvPicPr.cNvPr.set('descr', item.get('caption', item['file']))
     if item.get('detailPx', 1e5)*min(box[2]/w, box[3]/hgt) < 14:
-        print('优先核查图内最小标注，必要时扩大图框或换原稿', item['file'])
+        raise ValueError('图内关键标注过小，请扩大图框或换原稿 '+item['file'])
 
 
 def table(slide, box, obj):
     if len(obj['widths']) != len(obj['rows'][0]) or min(obj['widths']) <= 0:
         raise ValueError('表格宽度须为各列正权重')
-    if box[3] < len(obj['rows'])*25:
-        print('复核表格行高，优先扩大表区', obj['rows'][0])
+    sizes = table_heights(obj,box[2])
+    ensure_fit(sum(sizes),box[3],'表格行高')
     h.add_table(slide, box, obj['widths'], obj['rows'], style='clean', font='微软雅黑',
-                pt=13, head_pt=12.5, highlight_cells=[tuple(v) for v in obj.get('highlight', [])])
+                pt=13, head_pt=12.5, row_heights=sizes, highlight_cells=[tuple(v) for v in obj.get('highlight', [])])
 
 
 def chart(slide, root, box, obj, times=()):
+    ensure_fit(chart_height(obj,box[2])-34,box[3],'曲线坐标与图例')
     data = read_csv(root / obj['csv'])
     x = [float(r[obj['x']['key']]) for r in data]
     series = [dict(s, x=x, y=[float(r[s['key']]) for r in data]) for s in obj['series']]
@@ -85,6 +101,23 @@ def chart(slide, root, box, obj, times=()):
                         legend=base_count>1, name='曲线/'+obj['title']).chart
     if len(series) > base_count:
         ch.series[-1].format.line.fill.background()
+    if obj.get('labelAt') is not None:
+        # An editable data label anchored to the original XY point, not a floating text box.
+        moment = obj['labelAt']
+        if moment not in x or base_count!=1:
+            raise ValueError('标注须绑定实际采样的一条曲线')
+        index = x.index(moment)
+        point = ch.series[0].points[index].data_label
+        point.has_text_frame = True
+        point.position = XL_DATA_LABEL_POSITION.RIGHT
+        unit = obj['y']['unit']
+        value = series[0]['y'][index]
+        point.text_frame.text = f"{value:g}\u00a0{unit}"
+        for run in point.text_frame.paragraphs[0].runs:
+            run.font.size = Pt(12.5)
+            run.font.bold = True
+            run.font.color.rgb = h.rgb(BLUE)
+            run.font.name = '微软雅黑'
     if ch.has_legend:
         ch.legend.font.size = Pt(11.5)
     for ax in [ch.category_axis, ch.value_axis]:
@@ -120,27 +153,47 @@ def draw_group(s, root, p, z, timeline):
         for c, cell in enumerate(split_cols(line, [1]*cols, o['gridGap'])):
             im = imgs[r*cols+c]
             if timeline:
-                cell[3] -= 26
+                cell[3] -= 26+(PHASE_H if p.get('phases') else 0)
                 label = f"{im['time']:g} {p['timeUnit']}"
                 text(s, [cell[0],cell[1]+cell[3],cell[2],26], label, 13, True, BLUE, 'center')
             figure(s, root, im, cell)
+    if p.get('phases'):
+        for first,end,label in phase_spans(p, cols):
+            row = lines[first//cols]
+            cells = split_cols(row, [1]*cols, o['gridGap'])
+            a, b = cells[first%cols],cells[end%cols]
+            lo, hi, middle = a[0]+3,b[0]+b[2]-3,row[1]+row[3]-PHASE_H/2
+            width = ink_width(label,12.5,True)+8
+            start = (lo+hi-width)/2
+            text(s, [start,middle-13,width,26], label, 12.5, True, BLUE, 'center')
+            for edge,inner in ((lo,start-2),(hi,start+width+2)):
+                h.add_rule(s,edge,middle-7,edge,middle,.85,BLUE,name='阶段端点')
+                h.add_rule(s,edge,middle,inner,middle,.85,BLUE,name='阶段范围')
+    if timeline and p.get('chartNotes'):
+        explain(s,z['curveTopNotes'],p['chartNotes'])
+        x0 = z['curveTop'][0]+z['curveTop'][2]+8
+        h.add_rule(s,x0,z['curveTop'][1]+3,x0,z['analysis'][1]+z['analysis'][3],.7,'#91ACCA',name='定量区分隔线')
     for j, obj in enumerate(p['charts']):
         box = z[('curveTop','curveBot')[j] if timeline else ('chartA','chartB')[j]]
         times = [im['time'] for im in imgs] if timeline and obj.get('markFrames') else []
         chart(s, root, heading(s, box, j+2, obj['title']), obj, times)
     if p.get('table'):
-        table(s, z['table'], p['table'])
-    explain(s, z['analysis'], p['analysis'], 13.5)
+        tb = z['table']
+        if p.get('tableHeading'):
+            tb = heading(s,tb,2+len(p['charts']),p['table']['title'], ruled=False)
+        table(s, tb, p['table'])
+    explain(s, z['analysis'], p['analysis'])
 
 
 def draw_geometry(s, root, p, z):
     imgs, parts = p['images'], p['analysis']
     figure(s, root, imgs[0], z['center'])
-    if len(parts)>1:
-        left = heading(s, z['leftTop'], 1, p['figureTitle'])
-        explain(s, left, parts[:-1])
+    local = parts[:-1] if 'datum' in z else parts
+    if local:
+        left = heading(s,z['leftTop'],1,p['figureTitle'])
+        explain(s,left,local,14)
     if len(imgs)>1:
-        sub = z['leftBot' if len(parts)>1 else 'leftTop']
+        sub = z['leftBot' if local else 'leftTop']
         cap = imgs[1]['caption']
         upper, lower = split_rows(heading(s, sub, 2, cap), [64,36], 4) if imgs[1].get('unknown') else (
             heading(s, sub, 2, cap), None)
@@ -148,13 +201,12 @@ def draw_geometry(s, root, p, z):
         if lower:
             text(s, lower, imgs[1]['unknown'], 13)
     if p.get('table'):
-        table(s, heading(s, z['rightTop'], 3, p['table']['title']), p['table'])
+        table(s, heading(s, z['rightTop'], 3, p['table']['title'], ruled=False), p['table'])
     if p['charts']:
         obj = p['charts'][0]
         chart(s, root, heading(s, z['rightBot' if p.get('table') else 'rightTop'], 4, obj['title']), obj)
-    x, y, w, ht = z['datum']
-    h.add_rule(s, x, y, x+w, y, 1, BLUE)
-    explain(s, z['datum'], parts[-1:], 15)
+    if 'datum' in z:  # Legacy plans with an explicit datum region.
+        explain(s, z['datum'], parts[-1:], 15)
 
 
 def math_runs(value):
@@ -181,7 +233,17 @@ def draw_steps(s, root, p, z):
         if index >= len(p['images']) and not has_table and not item.get('note'):
             eq[2] = row['note'][0]+row['note'][2]-eq[0]
         h.add_rule(s, eq[0], eq[1], eq[0]+eq[2], eq[1], 1, BLUE)
-        top, middle, low = split_rows(eq, [23,37,40], 2)
+        attached = [part for part, step in zip(p['analysis'],p.get('analysisSteps',[])) if step==index+1]
+        details = paragraphs(attached,eq[2])[1]
+        meaning = flow(item['meaning'],eq[2],14)[2]
+        available = eq[3]-details-meaning-40
+        ensure_fit(46,available,'公式区 '+item['title'])
+        x,y,w,_ = eq
+        top = [x,y+3,w,31]
+        middle = [x,y+34,w,available]
+        low = [x,y+34+available,w,meaning]
+        if attached:
+            explain(s,[x,low[1]+meaning+6,w,details],attached)
         text(s, top, item['title'], 16, True)
         # The brief contains math text, never executable code or arbitrary XML.
         inner = math_runs(item['math'])
@@ -193,7 +255,8 @@ def draw_steps(s, root, p, z):
             table(s, row['note'], p['table'])
         elif item.get('note'):
             text(s, row['note'], item['note'])
-    explain(s, z['assumptions'], p['analysis'], 14, columns=len(p['analysis']) == 2)
+    if 'assumptions' in z and not p.get('analysisSteps'):
+        explain(s,z['assumptions'],p['analysis'],14,columns=len(p['analysis'])==2)
 
 
 def draw_hero(s, root, p, z):
@@ -285,7 +348,7 @@ def build(plan_path, out):
                     'derivation-ladder': draw_steps}.get(kind, draw_other)
             draw(s, root, p, z)
         h.add_notes(s, [f"建议用时：{p.get('seconds', 45)} 秒。{p['question']}",
-                        p.get('cue', ''), *[b for a, b in p['analysis']], *p['warnings']],
+                        p.get('cue', ''), *[b for a,b in p.get('chartNotes',[])], *[b for a, b in p['analysis']], *p['warnings']],
                     [p['source'], *dict.fromkeys(files)])
     move_slide_to_end(prs, 1)
     out.parent.mkdir(exist_ok=True, parents=True)

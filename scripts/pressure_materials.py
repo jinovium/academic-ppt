@@ -5,12 +5,14 @@ plate geometry or the analytic model in calibration_assets.py.
 """
 import argparse
 import csv
+from math import erf, exp, isclose, pi, sqrt
 from pathlib import Path
 
 import calibration_assets as ca
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 import numpy as np
+from PIL import Image
 
 INK, BLUE, TEAL = '#172B42', ca.CASES['A']['color'], ca.CASES['B']['color']
 GREY, RULE = '#50657B', '#B2C2D0'
@@ -180,10 +182,11 @@ def data(dest):
 
     with (dest / 'times.csv').open('w', newline='', encoding='utf-8') as f:
         writer = csv.writer(f)
-        writer.writerow(['t', 'FA', 'FB', 'pA', 'pB'])
+        writer.writerow(['t', 'FA', 'FB', 'pA', 'pB', 'xc'])
         for t in np.arange(0, 20.5, .5):
             values = [force(k, 30, t) for k in 'AB']
             values += [ca.pressure_field(300., 0., t, k) for k in 'AB']
+            values.append(ca.CASES['A']['c'] * t)
             writer.writerow([f'{t:g}'] + [f'{v:.12g}' for v in values])
     for t in (3, 10):
         with (dest / f'compare-{t}.csv').open('w', newline='', encoding='utf-8') as f:
@@ -194,10 +197,146 @@ def data(dest):
                 writer.writerow([c] + [f'{v:.12g}' for v in (a, b, 100 * (b-a) / a)])
 
 
+# Independent checks against the published example specification. Do not reuse
+# the generator's pressure_field, force integrator, grid or colour normalisation.
+REFERENCE = {'A': (100, 50), 'B': (50, 100)}
+FRAME_TIMES = (0, 3, 6, 10, 14, 18)
+
+
+def _reference_force(case, ct, quadrature):
+    amplitude, a = REFERENCE[case]
+    # Integrate in x using erf, then apply Gauss–Legendre quadrature in y.
+    def cross_section(y):
+        centre = ct - y*y/200
+        span = erf((600 - centre)/a) + erf(centre/a)
+        return amplitude * exp(-(y/120)**2) * a * sqrt(pi) * span / 2
+    return 1e-6 * sum(w * cross_section(y) for y, w in quadrature)
+
+
+def _read_numbers(dest, filename):
+    with (dest / filename).open(encoding='utf-8', newline='') as f:
+        return [{k: float(v) for k, v in row.items()} for row in csv.DictReader(f)]
+
+
+def _check_csv(dest):
+    nodes, weights = np.polynomial.legendre.leggauss(96)
+    quadrature = list(zip(180*nodes, 180*weights))
+    times = _read_numbers(dest, 'times.csv')
+    if [r['t'] for r in times] != [i/2 for i in range(41)]:
+        raise ValueError('times.csv 时间顺序或步长不符')
+    errors = []
+    for t0 in (None, 3, 10):
+        rows = times if t0 is None else _read_numbers(dest, f'compare-{t0}.csv')
+        if t0 is not None and [r['c'] for r in rows] != [20, 30, 40]:
+            raise ValueError(f'compare-{t0}.csv 速度与工况不符')
+        for r in rows:
+            c, t = (30, r['t']) if t0 is None else (r['c'], t0)
+            if t0 is None:
+                if r['xc'] != c*t:
+                    raise ValueError(f'{t} ms 中心线峰位不符')
+            elif not isclose(r['rel'], 100*(r['FB']/r['FA'] - 1), abs_tol=1e-8):
+                raise ValueError(f'{t} ms, {c} m/s 合力相对差不符')
+            for case, (amp, a) in REFERENCE.items():
+                if t0 is None:
+                    p = amp * exp(-((300-c*t)/a)**2)
+                    if not isclose(r['p'+case], p, rel_tol=1e-10):
+                        raise ValueError(f'{case}, {t} ms 的 M 点压力不符')
+                error = abs(r['F'+case] - _reference_force(case, c*t, quadrature))
+                if not error < 3e-5:  # Example regression guard in kN, not a physics criterion.
+                    raise ValueError(f'{case}, {t} ms, {c} m/s 合力复算差 {error:.5g} kN')
+                errors.append((error, case, c, t))
+    return {r['t']: r for r in times}, errors
+
+
+def _check_images(dest):
+    def sample(im, pos, palette, fraction, tol):
+        rgb = np.asarray(im.getpixel(pos)[:3], dtype=int)
+        expected = plt.get_cmap(palette)(float(fraction), bytes=True)[:3]
+        if max(abs(rgb - expected)) > tol:
+            raise ValueError(f'{Path(im.filename).name} 像素 {pos} 与色标或坐标不符')
+
+    files = {(k, c, t) for k in 'AB' for c in (20, 30, 40) for t in (3, 10)}
+    files.update(('A', 30, t) for t in FRAME_TIMES)
+    for k, c, t in sorted(files):
+        amp, a = REFERENCE[k]
+        with Image.open(dest / f'{k}-{c}-{t}.png') as im:
+            if im.size != (1000, 600):
+                raise ValueError(f'{im.filename} 场图尺寸变化')
+            for i, j in [(0, 0), (100, 200), (152, 300), (405, 311), (820, 400), (999, 599)]:
+                x, y = .6*(i+.5), 180-.6*(j+.5)
+                p = amp * exp(-((x-c*t+y*y/200)/a)**2 - (y/120)**2)
+                sample(im, (i, j), 'viridis', p/100, 1)
+
+    with Image.open(dest / 'colorbar.png') as bar, Image.open(dest / 'wide.png') as wide:
+        if bar.size != (1380, 120) or wide.size != (3450, 825):
+            raise ValueError('色标或差场图尺寸变化')
+        for f in (.005, .2, .4, .6, .8, .995):
+            sample(bar, (int((75 + 364*f)*3), 24), 'viridis', f, 4)
+            sample(wide, (3126, int((243 - 216*f)*3)), 'RdBu_r', f, 4)
+        # The printed difference maps are resampled, allow small RGB differences.
+        for t, left in [(3, 180), (10, 1659)]:
+            for x, y in [(15, 0), (90, 0), (160, 60), (300, 0), (380, 0), (300, -165)]:
+                u = x - 30*t + y*y/200
+                delta = (50*exp(-(u/100)**2) - 100*exp(-(u/50)**2))*exp(-(y/120)**2)
+                sample(wide, (int(left+x*1.8), int(729-(y+180)*1.8)), 'RdBu_r', .5+delta/100, 8)
+
+
+def verification(dest):
+    rows, errors = _check_csv(dest)
+    _check_images(dest)
+    err, case, speed, when = max(errors)
+    report = [
+        '# 移动压力脊核算记录',
+        '',
+        '自制解析排版样例。原始定义见 scripts/calibration_assets.py 的 CASES、pressure_field 和 normal_force_kN。'
+        '本表由 scripts/pressure_materials.py 回读 times.csv 后计算，采用未按展示位数舍入的 CSV 数值。',
+        '',
+        '## 中心线与总载荷',
+        '',
+        'c = 30 m/s，中心线峰位 xc = ct。测点 M(300, 0) mm 处 pA = 100 exp[−((300−ct)/50)²] kPa。'
+        'FA 为 x ∈ [0,600] mm、y ∈ [−180,180] mm 全域压力的二重积分，'
+        '以 1 mm 二维复合梯形法计算，乘 10⁻⁶ 换算为 kN。相对差同一时刻以 A 为基准。',
+        '',
+        '| t (ms) | xc (mm) | pA(M) (kPa) | FA (kN) | FB (kN) | 100(FB−FA)/FA (%) |',
+        '|---:|---:|---:|---:|---:|---:|',
+    ]
+    for t in FRAME_TIMES:
+        r = rows[t]
+        report.append(f"| {t} | {r['xc']:g} | {r['pA']:.7g} | {r['FA']:.9f} | {r['FB']:.9f} "
+                      f"| {100*(r['FB']/r['FA']-1):+.6f} |")
+    report += [
+        '', '## A 方案的时段变化', '',
+        '增量为末值减初值。合力变化率以各时段的初值为分母。测点压力可能趋近于零，仅列绝对增量。',
+        '',
+        '| 时段 (ms) | Δxc (mm) | ΔpA(M) (kPa) | ΔFA (kN) | 100ΔFA / FA初 (%) |',
+        '|---|---:|---:|---:|---:|',
+    ]
+    for i, j in [*zip(FRAME_TIMES, FRAME_TIMES[1:]), (0, 10), (3, 10), (10, 18), (6, 18)]:
+        u, v = rows[i], rows[j]
+        df = v['FA'] - u['FA']
+        report.append(f"| {i} → {j} | {v['xc']-u['xc']:+g} | {v['pA']-u['pA']:+.7g} "
+                      f"| {df:+.9f} | {100*df/u['FA']:+.7f} |")
+    report += [
+        '', '## 独立回读与局限', '',
+        f"- 回读 {len(rows)} 个时刻的峰位和双方案测压值、两张比较表的工况和相对差。"
+        f"共 {len(errors)} 个合力另沿 x 用误差函数解析积分，沿 y 用 96 点高斯求积。"
+        f"与 CSV 的最大绝对差为 {err:.6g} kN，出现在 {case}、{speed:g} m/s、{when:g} ms。"
+        '该差值只描述本次积分对照，不是全域误差上界。10 至 14 ms 的微小合力变化不宜用于判断峰值先后。',
+        '- 16 张压力场各抽查 6 个像素中心值，校核全域映射和 0 至 100 kPa 色标。'
+        '两幅差场分别抽查 6 个位置，核对 B 减 A 的符号和 ±50 kPa 色标。'
+        '场图 x 向右、y 向上。横向对称，单靠像素值无法判别 y 轴方向，须结合绘图坐标定义。'
+        '低清示意图未参与数值核算。',
+        '- 位置来自解析定义，不从彩色像素反演。合力为有限域积分，不是单点压力。'
+        '本例无实测数据或求解器运行结果，不支持工程性能推断。',
+    ]
+    (dest / 'verification.md').write_text('\n'.join(report)+'\n', encoding='utf-8')
+
+
 README = """# 解析移动脊的示例材料
 
 仅供演示排版。所有数据由本仓库 scripts/pressure_materials.py 调用 calibration_assets.py 生成，
 不代表实验观测、求解器结果或真实装置。无重复试验，不估计测量不确定度。
+六个示例时刻的复算、时段增量、独立积分与图片抽查见 [核算记录](verification.md)。
 
 ## 定义与口径
 
@@ -207,7 +346,7 @@ README = """# 解析移动脊的示例材料
 - 测点 M 在 (x,y) = (300,0) mm。pA、pB 是 M 点解析压力，单位 kPa。
 - FA、FB 是在固定矩形域内对压力积分得到的法向合力，单位 kN。x、y 均按 1 mm 间隔取含端点节点，以二维复合梯形法积分，kPa·mm² 乘 10⁻⁶ 换算为 kN。存在离散积分误差，不能把末位差值解释为统计显著性。
 - 比较列 rel = 100 (FB − FA) / FA，单位 %。分母为同一时刻、同一速度的 A 方案合力。
-- times.csv 取 c = 30 m/s，t 从 0 到 20 ms，步长 0.5 ms。compare-3.csv、compare-10.csv 分别固定 t 为 3、10 ms，逐行比较 20、30、40 m/s。
+- times.csv 取 c = 30 m/s，t 从 0 到 20 ms，步长 0.5 ms。末列 xc 为中心线 y = 0 上的峰位 ct，单位 mm，仅此处可省略横向偏移项。compare-3.csv、compare-10.csv 分别固定 t 为 3、10 ms，逐行比较 20、30、40 m/s。
 
 ## 图例
 
@@ -232,6 +371,7 @@ def main():
     field_panels(dest)
     difference(dest)
     data(dest)
+    verification(dest)
     (dest / 'readme.md').write_text(README, encoding='utf-8')
 
 

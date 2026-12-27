@@ -71,6 +71,11 @@
   ],
   "logoSha256": "c3cc1671c19edb0844515658f16e570862be83cf57bd1694ce5e5abe5b2a5154",
   "headerProfiles": "header-profiles.json",
-  "reference": "approved-result.png",
-  "referenceSha256": "86dbdf79c8a86a4efbdfe7f265c07d53a67ee0686be5ef0aad5447592e5041ab"
+  "reference": "academic-ppt_已确认白底效果图.png",
+  "referenceSha256": "945fd19ae3423a5e125c254fcbd248213b7f4f1074c0c409a3f5204f79acd359",
+  "referenceUse": "用于视觉与信息组织参考，不作为科研素材。私有原图仅存本地，缺少时参照公开的自制解析实页。",
+  "publicRender": "../references/gallery/approved-white.png",
+  "publicRenderSha256": "1f5563c51bbc718f7c3bac099b381a3d4ca81c40dd1391821cfc76ab6a685d53",
+  "archivedReference": "approved-result.png",
+  "archivedReferenceSha256": "86dbdf79c8a86a4efbdfe7f265c07d53a67ee0686be5ef0aad5447592e5041ab"
 }

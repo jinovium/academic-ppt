@@ -81,7 +81,35 @@ def in_zone(box, zone):
     return x <= cx <= x+w and y <= cy <= y+h
 
 
-def check_roles(page, labels, pictures, issue):
+def centered(box, zone):
+    """A caption spanning several frames must follow their midpoint, not just share a row."""
+    if not in_zone(box, zone):
+        return False
+    x, y, w, h = zone
+    cx, cy = ((box[i]+box[i+2]) / (2*PX) for i in (0, 1))
+    return max(abs(cx-x-w/2), abs(cy-y-h/2)) <= 2
+
+
+def check_phases(page, cells, labels, issue):
+    cols = page['options']['gridCols']
+    index = {im['time']: i for i, im in enumerate(page['images'])}
+    for phase in page['phases']:
+        start, end = phase['start'], phase['end']
+        first, last = index.get(start), index.get(end)
+        if first is None or last is None or first > last or first//cols != last//cols:
+            issue(f'阶段与帧范围不对应 {phase["label"]}')
+            continue
+        x, y, _, h = cells[first]
+        right = cells[last][0] + cells[last][2]
+        zone = [x, y+h-28, right-x, 28]
+        span = f'{start:g}' if start == end else f'{start:g}–{end:g}'
+        expected = f"{span} {page['timeUnit']}　{phase['label']}"
+        matches = [b for t,b in labels if t == compact(expected) and centered(b, zone)]
+        if len(matches) != 1:
+            issue(f'阶段标注缺失、重复或错位 {expected}')
+
+
+def check_roles(page, labels, pictures, table_boxes, issue):
     kind, opts = page['kind'], page['options']
     zones = compose_body(kind, page['area'], options=opts)['zones']
     imgs = page.get('images', [])
@@ -98,6 +126,31 @@ def check_roles(page, labels, pictures, issue):
         x, y, w, _ = page['area']
         ch = page['conditionHeight']
         label([x, y-ch-8, w, ch], page['conditions'], '共用条件')
+    if kind in ('temporal-linked', 'condition-matrix') and page.get('tableHeading'):
+        title = (page.get('table') or {}).get('title')
+        if not title or len(table_boxes) != 1 or 'table' not in zones:
+            issue('已启用表题，但缺少标题或对应的原生表格')
+        else:
+            left, top, right, _ = (v / PX for v in table_boxes[0])
+            label([left, top-34, right-left, 34], title, '定量表题')
+            if not in_zone(table_boxes[0], zones['table']):
+                issue('定量表格与计划分区不符')
+    if kind in ('temporal-linked', 'condition-matrix'):
+        for key, contents, role in [('curveTopNotes', 'chartNotes', '图旁分析'), ('analysis', 'analysis', '定量分析')]:
+            parts = page.get(contents, [])
+            if not parts:
+                continue
+            zone = zones.get(key)
+            if zone is None:
+                issue(f'缺少{role}区')
+                continue
+            found = Counter(t for t, b in labels if in_zone(b, zone))
+            for pair in parts:
+                value = compact(''.join(pair))
+                if not found[value]:
+                    issue(f'{role}缺失或错位 ' + value[:60])
+                else:
+                    found[value] -= 1
     if kind == 'literature-matrix':
         label(zones['question'], page['question'], '文献问题')
     elif kind == 'roadmap-swimlane':
@@ -123,7 +176,11 @@ def check_roles(page, labels, pictures, issue):
         y, h = y+34, h-34
         if page.get('scale'):
             h -= 44
-            picture([x, y+h, w, 44], page['scale'])
+            scale = page['scale']
+            bar = [x, y+h+4, w, 40]
+            matches = [b for d,b in pictures if d == scale['sha256'].lower() and centered(b, bar)]
+            if len(matches) != 1:
+                issue('共享色标与图组不对应或位置错误 ' + scale['file'])
         nr, nc, gap = (opts[k] for k in ('gridRows', 'gridCols', 'gridGap'))
         if not timeline:
             x, w = x+68, w-68
@@ -134,20 +191,29 @@ def check_roles(page, labels, pictures, issue):
             h -= 32
             for cell, value in zip(split_cols([x,y+h,w,32], [1]*nc, gap), page['columnNotes'], strict=True):
                 label(cell, value, '列注')
+        cells = []
         for r, row in enumerate(split_rows([x,y,w,h], [1]*nr, gap)):
             if not timeline:
                 label([x-68, row[1], 68, row[3]], page['rows'][r], '行头')
             for c, cell in enumerate(split_cols(row, [1]*nc, gap)):
                 item = imgs[r*nc+c]
                 if timeline:
-                    label(cell, f"{item['time']:g} {page['timeUnit']}", '时刻')
+                    cells.append(cell.copy())
+                    cell[3] -= 26 + (28 if page.get('phases') else 0)
+                    time_box = [cell[0], cell[1]+cell[3], cell[2], 26]
+                    label(time_box, f"{item['time']:g} {page['timeUnit']}", '时刻')
                 picture(cell, item)
+        if timeline and page.get('phases'):
+            check_phases(page, cells, labels, issue)
     elif kind == 'center-callout':
         picture(zones['center'], imgs[0])
-        if len(page['analysis']) > 1:
+        local_parts = page['analysis'][:-1] if 'datum' in zones else page['analysis']
+        if local_parts:
             label(zones['leftTop'], page['figureTitle'], '示意图标题')
+            for pair in local_parts:
+                label(zones['leftTop'], ''.join(pair), '图旁分析')
         if len(imgs) > 1:
-            fragment = zones['leftBot' if len(page['analysis']) > 1 else 'leftTop']
+            fragment = zones['leftBot' if local_parts else 'leftTop']
             picture(fragment, imgs[1])
             label(fragment, imgs[1]['caption'], '局部图题')
             if imgs[1].get('unknown'):
@@ -155,6 +221,9 @@ def check_roles(page, labels, pictures, issue):
     elif kind == 'derivation-ladder':
         for i, item in enumerate(imgs, 1):
             picture(zones[f'rung{i}']['note'], item)
+        if page.get('analysisSteps'):
+            for step, pair in zip(page['analysisSteps'], page['analysis'], strict=True):
+                label(zones[f'rung{step}']['row'], ''.join(pair), f'第 {step} 步分析')
     elif kind == 'hero-figure':
         picture(zones['hero'], imgs[0])
         label(zones['hero'], page['figureTitle'], '主图标题')
@@ -204,6 +273,16 @@ def check_chart(z, part, base, obj, times, issue):
             return
         wanted.append((dict(name='图示时刻', color=s['color']), times, [lookup[t] for t in times]))
     root = ET.fromstring(z.read(part))
+    if obj.get('labelAt') is not None:
+        at = obj['labelAt']
+        annotations = root.findall('.//{*}ser/{*}dLbls/{*}dLbl')
+        if at not in xs or len(annotations) != 1:
+            issue('标注点缺失、重复或没有对应采样')
+        else:
+            index = xs.index(at)
+            value = f"{wanted[0][2][index]:g}" + obj['y']['unit']
+            if attr(annotations[0],'idx') != str(index) or compact(value) != content(annotations[0]):
+                issue('图内标注位置、数值或单位与原始采样不符')
     ext = root.find('{*}externalData')
     if ext is None:
         issue('缺少可回读的曲线工作簿')
@@ -346,7 +425,8 @@ def check_page(z, part, size, page, base, issue):
         if actual != [[compact(c) for c in row] for row in table['rows']]:
             issue('表格单元格与计划不同')
     placed = check_pictures(base, page, pictures, issue)
-    zones = check_roles(page, labels, placed, issue)
+    table_boxes = [box for role, box in slots if role == '表格']
+    zones = check_roles(page, labels, placed, table_boxes, issue)
     keys = {'validation-stack': ['refChart', 'resChart'], 'temporal-linked': ['curveTop', 'curveBot'],
             'condition-matrix': ['chartA', 'chartB'], 'hero-figure': ['auxChart'],
             'center-callout': ['rightBot' if table else 'rightTop']}

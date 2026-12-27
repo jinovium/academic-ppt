@@ -102,6 +102,76 @@ class PlannerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.compile(self.p,other)
 
+    def test_full_paragraphs_drive_frame_height_and_overflow_stops_build(self):
+        self.p.update(phases=[dict(start=0,end=2,label='接近'),dict(start=3,end=5,label='越过')])
+        first = self.compile(self.p)[0]
+        self.p['analysis'] = [['对比','相同刻度下的差异需结合采样条件判断。'*3] for _ in range(6)]
+        expanded = self.compile(self.p)[0]
+        self.assertLess(expanded['options']['timelineShare'],first['options']['timelineShare'])
+        required, available = expanded['fit']['textRequiredAvailable']['analysis']
+        self.assertGreater(required,first['fit']['textRequiredAvailable']['analysis'][0])
+        self.assertGreaterEqual(available+.25,required)
+        with self.assertRaises(ValueError):
+            self.compile(self.p,fix={'a':dict(reason='故意挤压段落',options={'timelineShare':.94})})
+        self.p['analysis'] *= 10
+        with self.assertRaises(ValueError):
+            self.compile(self.p)
+
+    def test_phases_and_limits(self):
+        self.p['phases'] = [dict(start=0,end=3,label='第一阶段'),dict(start=3,end=4,label='重复')]
+        with self.assertRaises(ValueError):
+            self.compile(self.p)
+        self.p['phases'] = [dict(start=0,end=3.5,label='非采样端点')]
+        with self.assertRaises(ValueError):
+            self.compile(self.p)
+        self.p.pop('phases')
+        self.p.update(range='共用范围',scale=dict(file='1.png',limits=[0,100]))
+        self.p['images'][0]['limits'] = [0,50]
+        with self.assertRaises(ValueError):
+            self.compile(self.p)
+
+    def test_chart_notes_optional_sections_and_data_labels(self):
+        (self.d/'x.csv').write_text('t,p\n0,5\n5,10\n',encoding='utf-8')
+        self.p['charts'] = [dict(title='量',csv='x.csv', x=dict(key='t',label='t', unit='ms',min=0,max=5),
+                                y=dict(label='p',unit='Pa',min=0,max=10), labelAt=5,
+                                series=[dict(name='A',key='p',color='#004EA2')])]
+        no_notes = self.compile(self.p)[0]
+        self.assertNotIn('curveNotesShare',no_notes['options'])
+        self.assertEqual(no_notes['options']['quantItems'],['analysis'])
+        self.p['chartNotes'] = [['读数','仅在本范围比较。']]
+        page = self.compile(self.p)[0]
+        self.assertEqual(page['options']['curves'],1)
+        self.assertGreater(page['options']['curveNotesShare'],0)
+        self.p['charts'][0]['labelAt'] = 3
+        with self.assertRaises(ValueError):
+            self.compile(self.p)
+        self.p['charts'] = []
+        with self.assertRaises(ValueError):
+            self.compile(self.p)
+
+    def test_units_table_height_and_tiny_detail(self):
+        from page_planner import flow, table_heights
+        from academic_deck import text
+        with self.assertRaisesRegex(ValueError,'拆页'):
+            text(None,[0,0,120,12],'不得截掉关键条件和定量比较。')
+        self.assertIn('kPa·mm²',flow('按 1 kPa·mm² 换算',125)[0])
+        tab = dict(rows=[['工况','参数'],['A','相同区域的有限积分值']],widths=[1,1])
+        self.assertGreater(sum(table_heights(tab,235)),sum(table_heights(tab,560)))
+        self.p['images'][2]['detailPx'] = 3
+        with self.assertRaises(ValueError):
+            self.compile(self.p)
+
+    def test_step_assignment_and_no_fixed_bar(self):
+        self.p.update(images=[dict(file='0.png',role='geometry')])
+        self.assertFalse(self.compile(self.p)[0]['options']['bottom'])
+        self.p.update(equations=[dict(title='关系',math='p = t',meaning='示例')])
+        step = self.compile(self.p)[0]
+        self.assertFalse(step['options']['bottom'])
+        self.assertEqual(step['analysisSteps'],[1])
+        self.p['analysisSteps'] = [2]
+        with self.assertRaises(ValueError):
+            self.compile(self.p)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -6,13 +6,13 @@ Decoupled from header_profiles_py and background color: each composition returns
 import math
 
 COMPOSITION_CATALOG = {
-    'hero-figure': ('主图统领', '大主图识现象 → 右侧窄栏查曲线与读数 → 底部通栏收束机理与边界'),
+    'hero-figure': ('主图统领', '大主图识现象 → 右侧窄栏查曲线与读数 → 对照机理分析与边界'),
     'condition-matrix': ('多工况矩阵', '顶行读共用条件 → 左全高矩阵横纵比对 → 右纵列查曲线、定量表与解释'),
     'temporal-linked': ('时序联动', '顶行条件 → 上部通栏按时间轴横向读演化 → 下左对齐时间曲线 → 下右查表与分析'),
-    'paired-comparison': ('双方案逐项对照', '左右双轨按证据层逐级横向对照（分布 → 响应）→ 底部通栏汇总差异与代价'),
-    'derivation-ladder': ('公式推导阶梯', '自上而下按推导阶梯推进，每阶左读方程、右核物理含义或几何参数 → 底栏查假设'),
-    'center-callout': ('中心示意展开', '锚定居中系统/几何主图 → 沿引线分读左右编号局部模块 → 底栏核对全域定量口径'),
-    'literature-matrix': ('文献证据矩阵', '顶部明确核心问题 → 中部通栏主表按维度纵横比对 → 底部双栏归纳缺口与切入点'),
+    'paired-comparison': ('双方案逐项对照', '左右双轨按证据层逐级横向对照（分布 → 响应）→ 逐项核查差异与代价'),
+    'derivation-ladder': ('公式推导阶梯', '自上而下按推导阶梯推进，每阶左读方程、右核物理含义或几何参数 → 核对各步假设'),
+    'center-callout': ('中心示意展开', '锚定居中系统/几何主图 → 沿引线分读左右编号局部模块 → 对照全域定量口径'),
+    'literature-matrix': ('文献证据矩阵', '顶部明确核心问题 → 中部通栏主表按维度纵横比对 → 对照缺口与切入点'),
     'validation-stack': ('验证纵向对齐', '上部基准对照与中部残差曲线共用横轴上下定位 → 右侧与下部查统计量及适用范围'),
     'roadmap-swimlane': ('技术路线泳道', '横向按阶段推进、纵向分并行任务泳道追踪交汇依赖 → 右端核对交付物与判据'),
 }
@@ -68,6 +68,9 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
     """Mirror composeBody(kind, area, options). The caller determines evidence semantics.
 
     Shares divide usable space after gutters. Empty lists remove optional blocks.
+    Use bottom=False when no independent bottom evidence needs its own region.
+    This does not remove conditions, quantitative side panels or validation stats.
+    curveNotesShare reserves space under each existing temporal response curve.
     grid and tableCols are subdivisions of existing zones, never extra panels.
     Keep positional gap / condition_height for the original calibration decks.
     """
@@ -127,6 +130,21 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
         sizes = weights(option, [defaults[k] for k in keys])
         z.update(zip(keys, rows(area, sizes, gutter)))
 
+    bottom = flag('bottom')
+
+    def bands(defaults, gutter):
+        # Without a footer, accept two explicit weights or merge the old last
+        # weight into the evidence band, preserving the header's share.
+        supplied = o.get('rowWeights', defaults)
+        if not bottom and isinstance(supplied, (list, tuple)) and len(supplied) == 2:
+            sizes = _weights(supplied, 2)
+        else:
+            sizes = weights('rowWeights', defaults)
+            if not bottom:
+                sizes = [sizes[0], sizes[1]+sizes[2]]
+        parts = rows(b, sizes, gutter)
+        return parts if bottom else [*parts, None]
+
     if kind in ('temporal-linked', 'condition-matrix'):
         ch = _number(o.get('conditionHeight', condition_height), 'conditionHeight')
         if ch:
@@ -135,7 +153,7 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
             b = _box([round(float(v), 1) for v in [x, y+ch+pad, w, h-ch-pad]])
 
     if kind == 'hero-figure':
-        upper, summary = rows(b, ratio('upperShare', .75), 14)
+        upper, summary = rows(b, ratio('upperShare', .75), 14) if bottom else (b, None)
         defaults = {'auxChart': 58, 'readout': 42}
         rail = items('rail', defaults)
         pct = share('heroShare', .68, True)
@@ -143,11 +161,14 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
             z['hero'], right = cols(upper, [pct, 100-pct], 18)
             fill(right, rail, defaults, 'railWeights', 12)
             if len(rail) == 1:
-                result['reading'] = '定位主图 → 核查右侧辅助证据 → 底部分析与边界'
+                result['reading'] = '定位主图 → 核查右侧辅助证据 → 结合相邻分析核查边界'
         else:
             z['hero'] = upper
-            result['reading'] = '通栏主图识别现象 → 底部分析与边界'
-        z['summary'] = summary
+            result['reading'] = '通栏主图识别现象 → 结合相邻分析核查边界'
+        if summary:
+            z['summary'] = summary
+        else:
+            result['reading'] = '定位主图 → 核查右侧辅助证据' if rail and pct < 100 else '通栏主图识别现象'
 
     elif kind == 'condition-matrix':
         defaults = {'chartA': 31, 'chartB': 31, 'table': 19, 'analysis': 19}
@@ -162,6 +183,9 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
 
     elif kind == 'temporal-linked':
         n = count('curves', 2, 0, 2)
+        notes = _number(o.get('curveNotesShare', 0), 'curveNotesShare')
+        if notes > .9:
+            raise ValueError('curveNotesShare 比例须在 0 到 0.9 之间')
         defaults = {'table': 52, 'analysis': 48}
         quant = items('quantItems', defaults)
         if n or quant:
@@ -171,7 +195,11 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
             else:
                 charts = data = lower
             if n:
-                z.update(zip(('curveTop', 'curveBot'), cols(charts, [1]*n, 10)))
+                for key, pane in zip(('curveTop', 'curveBot'), cols(charts, [1]*n, 10)):
+                    if notes:
+                        z[key], z[key+'Notes'] = rows(pane, [1-notes, notes], 8)
+                    else:
+                        z[key] = pane
             if quant:
                 fill(data, quant, defaults, 'quantWeights', 10)
         else:
@@ -182,7 +210,7 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
     elif kind == 'paired-comparison':
         n = count('tiers', 2)
         tiers, summary = b, None
-        if flag('summary'):
+        if flag('summary') and bottom:
             tiers, summary = rows(b, ratio('upperShare', .68), 14)
         tier_rows = rows(tiers, weights('tierWeights', [52, 48] if n == 2 else [1]*n), 12)
         pairs = [dict(zip(('left', 'right'), cols(row, [1, 1], 24))) for row in tier_rows]
@@ -199,18 +227,22 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
 
     elif kind == 'derivation-ladder':
         n = count('steps', 3)
-        pct = share('ladderShare', .87)
-        steps = weights('stepWeights', [1]*n)
-        total = sum(steps)
-        heights = [pct*v/total for v in steps] + [100-pct]
+        heights = weights('stepWeights', [1]*n)
+        if bottom:
+            pct = share('ladderShare', .87)
+            total = sum(heights)
+            heights = [pct*v/total for v in heights] + [100-pct]
         levels = rows(b, heights, 10)
-        for i, row in enumerate(levels[:-1], 1):
+        for i, row in enumerate(levels[:n], 1):
             st, eq, note = cols(row, weights('rungWeights', [7, 43, 50]), 14)
             z[f'rung{i}'] = {'row': row, 'step': st, 'eq': eq, 'note': note}
-        z['assumptions'] = levels[-1]
+        if bottom:
+            z['assumptions'] = levels[-1]
+        else:
+            result['reading'] = '自上而下推导 → 逐步对照方程、物理含义和参数'
 
     elif kind == 'center-callout':
-        arena, datum = rows(b, ratio('arenaShare', .85), 12)
+        arena, datum = rows(b, ratio('arenaShare', .85), 12) if bottom else (b, None)
         left, right = count('leftCount', 2, 0), count('rightCount', 2, 0)
         pct = share('centerShare', .48)
         edge = (100-pct) / max(1, bool(left)+bool(right))
@@ -220,14 +252,18 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
             if n:
                 for i, part in enumerate(rows(col, weights(side+'Weights', [1]*n), 16)):
                     z[side + (('Top', 'Bot')[i] if i < 2 else str(i+1))] = part
-        z['datum'] = datum
-        if not left or not right:
+        if datum:
+            z['datum'] = datum
+        if not bottom or not left or not right:
             result['reading'] = '定位几何主图 → 核对测点与边界'
 
     elif kind == 'literature-matrix':
-        z['question'], z['matrix'], low = rows(b, weights('rowWeights', [11, 68, 21]), 12)
-        z['gap'], z['entry'] = cols(low, ratio('gapShare', .5), 24)
-        result['spineX'] = round((z['gap'][0]+z['gap'][2]+z['entry'][0])/2, 1)
+        z['question'], z['matrix'], low = bands([11, 68, 21], 12)
+        if low:
+            z['gap'], z['entry'] = cols(low, ratio('gapShare', .5), 24)
+            result['spineX'] = round((z['gap'][0]+z['gap'][2]+z['entry'][0])/2, 1)
+        else:
+            result['reading'] = '核对核心问题 → 按相同维度比对各行证据'
 
     elif kind == 'validation-stack':
         upper, stats, diag = b, None, None
@@ -249,14 +285,15 @@ def compose_body(kind: str, body_area, gap: float = 16.0, condition_height: floa
 
     else:  # roadmap-swimlane
         stages, lanes = count('stages', 4), count('lanes', 3)
-        z['stageHead'], area, footer = rows(b, weights('rowWeights', [9, 79, 12]), 8)
+        z['stageHead'], area, footer = bands([9, 79, 12], 8)
         widths = weights('columnWeights', [14] + [72/stages]*stages + [14])
         z['headCols'] = cols(z['stageHead'], widths, 10)
         z['lanes'] = []
         for row in rows(area, weights('laneWeights', [1]*lanes), 10):
             cs = cols(row, widths, 10)
             z['lanes'].append({'row': row, 'label': cs[0], 'stages': cs[1:-1], 'deliverable': cs[-1]})
-        z['footer'] = footer
+        if footer:
+            z['footer'] = footer
 
     if 'gridRows' in o or 'gridCols' in o:
         grid = z.get('matrix', z.get('timeline'))

@@ -264,7 +264,18 @@ export function createDesign(p,slots,input,{width=1280,height=720,logoImage=null
           a.left+a.width>b.left+b.width+.01||a.top+a.height>b.top+b.height+.01)
         throw Error('计划区域超出页眉下正文范围，请按实际页眉更新计划');
     }
-    const compose=(kind,opts={})=>composeBody(kind,compositionArea,plan?.area?{conditionHeight:0,...opts}:opts);
+    // New plans do not reserve a recurring summary. A requested comparison
+    // table still owns its bottom row. The school folio is outside the body.
+    const compose=(kind,opts={})=>{
+      if(!plan)return composeBody(kind,compositionArea,opts);
+      const hasTable=kind===plan.kind&&!!plan.table;
+      const comparison=kind==='paired-comparison'&&(opts.summary??(hasTable||!!opts.tableWeights));
+      const belowHero=kind==='hero-figure'&&hasTable&&
+        (opts.heroShare===1||!(opts.rail??['auxChart','readout']).includes('readout'));
+      const defaults={bottom:comparison||belowHero};
+      if(plan.area)defaults.conditionHeight=0;
+      return composeBody(kind,compositionArea,{...defaults,...opts});
+    };
     const kind=composition??plan?.kind;
     const options=plan&&kind===plan.kind?{...plan.options,...compositionOpts}:compositionOpts;
     const skeleton=kind?compose(kind,options):null;
