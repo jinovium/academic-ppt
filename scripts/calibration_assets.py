@@ -290,85 +290,80 @@ def render_geometry_figure(out_dir: Path) -> Path:
     X, Y = np.meshgrid(xs, ys)
     Z = pressure_field(X, Y, 7.0, 'A')
 
-    fig, ax = plt.subplots(figsize=(5.6, 3.1), dpi=260, facecolor='white')
-    im = ax.imshow(Z, extent=[0, 600, -180, 180], origin='lower', cmap='turbo', vmin=0, vmax=100, aspect='auto', alpha=0.92)
-    yc = np.linspace(-175, 175, 200)
-    xc = 30.0 * 7.0 - (yc ** 2) / 200.0
-    mask = (xc >= 0) & (xc <= 600)
-    ax.plot(xc[mask], yc[mask], color='white', lw=2.0, ls='--', label='峰线 x_c(y, t)')
-    ax.axhline(0, color='#E8F1FA', lw=0.9, ls=':')
-    ax.plot(300, 0, 'o', color='#111111', mec='white', mew=1.3, ms=7.5, zorder=5)
-    ax.annotate('中心测点 M (300, 0) mm', xy=(300, 0), xytext=(345, 78),
-                color='white', fontsize=8.5, fontweight='bold',
-                bbox=dict(boxstyle='round,pad=0.25', fc='#0D2B4A', ec='white', lw=0.8, alpha=0.88),
+    # In the first derivation step this is a geometry diagram, not a miniature report.
+    fig, ax = plt.subplots(figsize=(5.5, 3.15), dpi=260, facecolor='white')
+    fig.subplots_adjust(left=.145, right=.875, bottom=.20, top=.93)
+    im = ax.imshow(Z, extent=[0,600,-180,180], origin='lower', cmap='turbo',
+                   vmin=0, vmax=100, aspect='equal', alpha=.92)
+    ax.plot(210 - ys**2 / 200, ys, color='white', lw=1.8, ls='--')
+    ax.axhline(0, color='white', lw=.8, ls=':')
+    ax.plot(300,0,'o',color='black',mec='white',mew=1.3,ms=7)
+    ax.annotate('M (300, 0)',xy=(300,0),xytext=(330,70),color='white',fontsize=11,
                 arrowprops=dict(arrowstyle='->', color='white', lw=1.2))
-    ax.annotate('移动方向 c = 30 mm/ms', xy=(290, -110), xytext=(110, -145),
-                color='white', fontsize=8.2, fontweight='bold',
-                bbox=dict(boxstyle='round,pad=0.22', fc='#0D2B4A', ec='#8FDDF6', lw=0.8, alpha=0.88),
-                arrowprops=dict(arrowstyle='->', color='#8FDDF6', lw=1.5))
-    ax.set_xlabel('纵向坐标 x (mm)，平板长 L = 600 mm', fontsize=8.5, color='#1A2B3C')
-    ax.set_ylabel('横向坐标 y (mm)，宽 W = 360 mm', fontsize=8.5, color='#1A2B3C')
-    ax.set_title('方案 A 在 t = 7 ms 时的压力峰线与积分域示意', fontsize=9.5, fontweight='bold', color='#12202E', pad=6)
-    ax.set_xticks([0, 150, 300, 450, 600]); ax.set_yticks([-180, -90, 0, 90, 180])
-    ax.tick_params(labelsize=7.8)
-    cb = fig.colorbar(im, ax=ax, pad=0.025, fraction=0.045)
-    cb.set_label('p (kPa)', fontsize=8, color='#1A2B3C')
-    cb.ax.tick_params(labelsize=7.5)
-    fig.tight_layout(pad=0.6)
-    _save_checked(fig, path, dpi=260, facecolor='white')
+    ax.annotate('c',xy=(510,-95),xytext=(340,-110),color='white',fontsize=14,
+                arrowprops=dict(arrowstyle='->',color='white',lw=1.6))
+    ax.set_xlabel('x (mm)',fontsize=12,labelpad=0)
+    ax.set_ylabel('y (mm)',fontsize=12,labelpad=0)
+    ax.set_xticks([0,150,300,450,600])
+    ax.set_yticks([-180,-90,0,90,180])
+    ax.tick_params(labelsize=11)
+    cb = fig.colorbar(im,ax=ax,pad=.035,fraction=.05)
+    cb.ax.set_title('kPa',fontsize=11)
+    cb.ax.tick_params(labelsize=10.5)
+    _save_checked(fig,path,dpi=260,facecolor='white')
     return path
 
 
 def render_mechanism_figure(out_dir: Path) -> Path:
-    """Pure-white (#FFFFFF) analytic comparison of Case A vs Case B at t = 10 ms with curved Delta p = 0 contour."""
+    """P04 pressure difference at t = 10 ms. The slide supplies the title and XY profile."""
     path = out_dir / 'fig_mechanism_white.png'
-    u = np.linspace(-180, 180, 400)
-    pA_1d = 100.0 * np.exp(-(u / 50.0) ** 2)
-    pB_1d = 50.0 * np.exp(-(u / 100.0) ** 2)
+    if _FONT_REPORT is None:
+        configure_cjk_font()
 
-    fig = plt.figure(figsize=(5.9, 4.55), dpi=260, facecolor='#FFFFFF')
-    gs = fig.add_gridspec(2, 1, height_ratios=[1.12, 1.0], hspace=0.46, left=0.13, right=0.89, top=0.91, bottom=0.11)
-    # Top: exact analytic 2D difference field Delta p = p_A - p_B at t = 10 ms with exact curved Delta p = 0 contour
-    ax1 = fig.add_subplot(gs[0])
-    ax1.set_facecolor('#FFFFFF')
-    xs = np.linspace(0, 600, 300); ys = np.linspace(-180, 180, 150)
+    # Include M and the plate edges on the 1 mm grid. Keep pixel centres on the sample nodes.
+    t_ms = 10.0
+    xs, ys = np.arange(601.0), np.arange(-180.0, 181.0)
     X, Y = np.meshgrid(xs, ys)
-    Z = pressure_field(X, Y, 10.0, 'A') - pressure_field(X, Y, 10.0, 'B')
-    im = ax1.imshow(Z, extent=[0, 600, -180, 180], origin='lower', cmap='coolwarm', vmin=-50, vmax=50, aspect='auto')
-    ax1.axhline(0, color='#334155', lw=0.7, ls=':', alpha=0.75)
-    # Exact curved zero-contour: |x - x_c(y)| = 48.06756 mm where x_c(y) = 300 - y^2 / 200
-    ax1.contour(X, Y, Z, levels=[0.0], colors=['#0F2942'], linewidths=1.5, linestyles='--')
-    ax1.annotate('Δp = 0 等值线\n正差区 |x−x_c(y)| < 48.1 mm',
-                 xy=(260, 118), xytext=(366, 90), color='#122436', fontsize=7.3, fontweight='bold',
-                 bbox=dict(boxstyle='round,pad=0.22', fc='#FFFFFF', ec='#004EA2', lw=0.9, alpha=0.95),
-                 arrowprops=dict(arrowstyle='->', color='#0F2942', lw=1.2))
-    ax1.set_title('t = 10 ms 解析压差场 Δp = p_A − p_B (kPa) 与真实 Δp = 0 弯曲边界', color='#12202E', fontsize=8.8, fontweight='bold', pad=6)
-    ax1.set_ylabel('y (mm)', color='#25384B', fontsize=8); ax1.set_xlabel('x (mm)', color='#25384B', fontsize=7.8, labelpad=2)
-    ax1.tick_params(colors='#25384B', labelsize=7.4)
-    for sp in ax1.spines.values(): sp.set_edgecolor('#8A9BAA'); sp.set_linewidth(0.8)
-    cb = fig.colorbar(im, ax=ax1, pad=0.025, fraction=0.045)
-    cb.ax.tick_params(colors='#25384B', labelsize=7); cb.set_label('Δp (kPa)', color='#25384B', fontsize=7.5, labelpad=4)
+    delta_p = pressure_field(X, Y, t_ms, 'A') - pressure_field(X, Y, t_ms, 'B')
 
-    # Bottom: exact analytic 1D centerline profiles along y = 0 at t = 10 ms (matching Case A/B colors)
-    ax2 = fig.add_subplot(gs[1])
-    ax2.set_facecolor('#FFFFFF')
-    ax2.plot(u, pA_1d, color='#004EA2', lw=2.1, label='方案 A：P = 100 kPa, a = 50 mm')
-    ax2.plot(u, pB_1d, color='#008B9C', lw=2.1, ls='--', label='方案 B：P = 50 kPa, a = 100 mm')
-    ax2.fill_between(u, pB_1d, pA_1d, where=(pA_1d >= pB_1d), color='#D97706', alpha=0.18, label='中心峰值差（p_A > p_B）')
-    ax2.fill_between(u, pA_1d, pB_1d, where=(pB_1d > pA_1d), color='#008B9C', alpha=0.18, label='两侧展宽补偿（p_B > p_A）')
-    ax2.annotate('峰顶降幅 −50 kPa\n(|x−x_c| < 48.1 mm)', xy=(0, 75), xytext=(-166, 73),
-                 color='#9A3E0A', fontsize=7.3, fontweight='bold',
-                 bbox=dict(boxstyle='round,pad=0.2', fc='#FFFFFF', ec='#D97706', lw=0.8, alpha=0.95),
-                 arrowprops=dict(arrowstyle='->', color='#B84C08', lw=1.0))
-    ax2.set_title('沿中心线 y = 0 解析剖面：P·a 恒定下的峰值降幅与翼部展宽补偿', color='#12202E', fontsize=8.8, fontweight='bold', pad=4)
-    ax2.set_xlabel('相对峰线距离 x − x_c (mm)', color='#25384B', fontsize=8)
-    ax2.set_ylabel('压力 p (kPa)', color='#25384B', fontsize=8)
-    ax2.set_xlim(-175, 175); ax2.set_ylim(0, 114)
-    ax2.grid(color='#E3EBF2', lw=0.7)
-    ax2.tick_params(colors='#25384B', labelsize=7.5)
-    for sp in ax2.spines.values(): sp.set_edgecolor('#8A9BAA'); sp.set_linewidth(0.8)
-    ax2.legend(loc='upper right', fontsize=6.6, facecolor='#FFFFFF', edgecolor='#C8D5E2', labelcolor='#1A2B3C')
-    _save_checked(fig, path, dpi=260, facecolor='#FFFFFF')
+    # Specify the plate and colour scale in slide units so both axes use the same mm scale.
+    fig = plt.figure(figsize=(6.43, 3.8), dpi=300, facecolor='white')
+    left, bottom, width = 74, 58, 473
+    height = width * 360 / 600
+    ax = fig.add_axes([left / 643, bottom / 380, width / 643, height / 380])
+    im = ax.imshow(delta_p, extent=(-0.5, 600.5, -180.5, 180.5), origin='lower',
+                   cmap='coolwarm', vmin=-50, vmax=50, aspect='equal', interpolation='bilinear')
+    ax.set(xlim=(0, 600), ylim=(-180, 180), xticks=np.arange(0, 601, 100),
+           yticks=[-180, -90, 0, 90, 180])
+
+    # A and B share a crest and transverse decay. Solve p_A = p_B for both branches.
+    a, b = CASES['A'], CASES['B']
+    xc = a['c'] * t_ms - ys**2 / a['ell']
+    offset = np.sqrt(np.log(a['P'] / b['P']) / (a['a']**-2 - b['a']**-2))
+    ink = '#162B3E'
+    for sign in (-1, 1):
+        ax.plot(xc + sign * offset, ys, color=ink, lw=1.6, ls='--',
+                label='Δp = 0' if sign == -1 else None)
+    ax.axhline(0, color='#334155', lw=1.25, ls=':', label='y = 0')
+    ax.plot(300, 0, 'o', color='#111111', mec='white', mew=1.2, ms=7.5,
+            label='测点 M (300, 0) mm')
+    ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.035), ncol=3,
+              frameon=False, fontsize=11.5, labelcolor=ink, borderaxespad=0,
+              borderpad=0, handlelength=2.3, handletextpad=0.5, columnspacing=1.5)
+
+    ax.set_xlabel('x (mm)', fontsize=12, color=ink, labelpad=3)
+    ax.set_ylabel('y (mm)', fontsize=12, color=ink, labelpad=3)
+    ax.tick_params(colors=ink, labelsize=11, pad=3)
+    for sp in ax.spines.values():
+        sp.set_edgecolor('#74879A')
+        sp.set_linewidth(0.8)
+    cax = fig.add_axes([563 / 643, bottom / 380, 15 / 643, height / 380])
+    cb = fig.colorbar(im, cax=cax, ticks=[-50, -25, 0, 25, 50])
+    cb.outline.set_edgecolor('#74879A')
+    cb.ax.tick_params(colors=ink, labelsize=11, pad=3)
+    cb.set_label('Δp (kPa)', color=ink, fontsize=12, labelpad=3)
+    with plt.rc_context({'axes.unicode_minus': True}):
+        _save_checked(fig, path, dpi=300, facecolor='white')
     return path
 
 

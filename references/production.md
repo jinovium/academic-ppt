@@ -88,3 +88,26 @@ python -X utf8 scripts/template.py compare "成品.pptx" --fields "字段.json" 
 - [结构检查](../scripts/check_deck.py)按放映顺序检查引用、图片、表格、工作簿，列出正文中的原生公式和对象数。可加 `--pages 6` 核页数、`--workbooks` 要求常规图表带表、`--demo` 确认首尾之间每页有演示标记。参数由任务决定。无页数配额。越界检查考虑旋转，原模板两幅阴影图分别旋转 90°、270°，须看旋转后边界。外框不能证明内部文字或母版不冲突。
 - [讲述检查](../scripts/rehearse.py)单传文件名可只读盘点。按本稿替换页码与时限。来源段标记不能证明出处正确，讲述预算不代表实测。
 - Windows 上[导出预览](../scripts/preview.ps1)复制本地 PPTX，优先以 Microsoft PowerPoint 的 COM 接口打开独立只读副本。显式指定 PowerPoint 时核实应用身份，禁止静默切至 WPS。只关闭本次副本，返回图片目录。传入 -Engine PowerPoint -CheckText 后，导出时检测原生首尾之间常规文本框和表格单元格的 TextRange 实际宽高。超过容器 1.5 pt 会中止并指出对象。它不判断文字语义、图表内部排版、组合对象或公式显示效果。必须看单页和局部，发现问题后回写源或反馈并重做。以 ApplicationPath 判断实际渲染软件。校色、母版、原图、首尾、公式、图表和体量仍需[人工看图](design.md#九项验收)。
+
+
+## 复现九类构图库
+
+在技能根目录运行。使用已配好 Python 依赖、中文字体和桌面 Microsoft PowerPoint 的 Windows 环境。校准稿沿用 [解析数据](../scripts/calibration_assets.py)，普通制稿继续从材料及页面计划生成。将每次导出保存在新目录中，避免覆盖旧稿。
+
+```powershell
+$job = Join-Path ([IO.Path]::GetTempPath()) ('academic-nine-' + [guid]::NewGuid().ToString('N'))
+$deck = "$job/nine.pptx"
+python -B scripts/build_calibration_deck.py --output $deck --fields "$job/fields.json" --fig-dir "$job/figs"
+if ($LASTEXITCODE) { throw '生成失败' }
+python -B scripts/check_deck.py $deck --pages 11 --demo --workbooks
+if ($LASTEXITCODE) { throw '请检查对象和数据' }
+python -B scripts/audit_white_deck.py $deck
+if ($LASTEXITCODE) { throw '请检查白底' }
+$proof = & ./scripts/preview.ps1 -Path $deck -Engine PowerPoint -Width 1920 -CheckText -OutputRoot $job
+$proof
+python -B scripts/build_gallery_sheets.py --renders $proof.Directory --gallery "$job/gallery"
+```
+
+如需对照，用相同 PowerPoint 与导出宽度另渲旧稿，将上条命令追加 `--before $oldProof.Directory --pairs "$job/pairs"`。对九类校准稿运行 `python -B scripts/test_calibration_reflow.py $oldDeck $deck`，比较原生点列、工作簿、误差棒、公式和表格，重绘部分再查解析式。该测试限定于此演示，普通用户稿件按其原始材料核对。
+
+按 P04、P06、P10、P08、P07 顺序打开前后完整单页。先看坐标围成的实际绘图区、符号和标签，再看图旁分析与通道留白。逐页检查其余页后再看总览。文字边界通过也可能有小图、小字或空槽。回到同一材料源或原有反馈文件回修，重新导出，核准后把同一目录的 `pages/`、`white-compositions.png`、`calibration-overview.png`、`same-content-compositions.png` 一起同步到 [图库](directions.md#九类实渲单页)。只公开可共享的自制演示。

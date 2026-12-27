@@ -11,7 +11,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageFont
 from calibration_ppt_helpers import keep_units
-from compositions_py import compose_body, COMPOSITION_CATALOG
+from compositions_py import compose_body, split_cols, COMPOSITION_CATALOG
 from header_profiles_py import estimate_width, resolve_header
 
 
@@ -115,8 +115,8 @@ def prepare(p, root, dest, codes):
         rows = p['table']['rows']
         if len(rows) < 2 or not rows[0] or any(len(r) != len(rows[0]) for r in rows):
             raise ValueError('表格缺行或列数不符')
-        p['table']['widths'] = [round(max(estimate_width(str(v), 12.5) for v in col) + 22)
-                                for col in zip(*rows)]
+        p['table'].setdefault('widths', [round(max(estimate_width(str(v), 12.5) for v in col) + 22)
+                                        for col in zip(*rows)])
     p.setdefault('figureTitle', p['question'])
     if p.get('table'):
         p['table'].setdefault('title', '参数与读数')
@@ -188,13 +188,13 @@ def paragraphs(parts, width, pt=BODY_PT):
     return heights, sum(heights)+PARA_GAP*max(0,len(heights)-1)
 
 
-def table_heights(obj, width):
+def table_heights(obj, width, pt=13, head_pt=12.5):
     weights = obj['widths']
     if len(weights) != len(obj['rows'][0]) or min(weights) <= 0:
         raise ValueError('表格列宽权重必须与列一一对应且为正')
     # Native cells have 5 px left/right margins, 2 px top/bottom.
     widths = [width*weight/sum(weights)-10 for weight in weights]
-    return [max(flow(value,w,12.5 if i==0 else 13,i==0)[2] for value,w in zip(row,widths))+4
+    return [max(flow(value,w,head_pt if i==0 else pt,i==0)[2] for value,w in zip(row,widths))+4
             for i,row in enumerate(obj['rows'])]
 
 
@@ -483,52 +483,338 @@ def grid_fit(p, area, kind):
         raise ValueError(f"{p['title']} 无可读候选，请调整相邻关系、改构图或拆页。"+' / '.join(ordered(failures))[:260])
     return winner
 
-def adapt(p, area, kind):
+def _gutter(options, axis, default):
+    return options.get(axis+'Gap', options.get('gap', default))
+
+
+def _zones(p, defaults, fixed):
+    return compose_body(p['kind'], p['area'], options=defaults | fixed)['zones']
+
+
+def _reading_size(p, fixed, measure, base):
+    """Enlarge type on light pages only when the actual wrapped rows still fit.
+    Preserve reviewed geometry and shared-page typography.
+    """
+    if fixed or p.get('group'):
+        return measure(p,fixed,base)
+    for pt in (17, 16, 15):
+        try:
+            options = measure(p,fixed,pt)
+        except ValueError:
+            continue
+        p['readingPt'] = pt
+        return options
+    return measure(p,fixed,base)
+
+
+def _roadmap(p, fixed, pt):
+    """Column widths affect every line break. Measure the tallest cell of each row."""
+    head = ['任务', *p['stages'], '交付物']
+    rows = [head, *p['lanes']]
+    opt = dict(stages=len(p['stages']), lanes=len(p['lanes']), bottom=True)
+    if any(fixed.get(k,v) != v for k,v in opt.items()):
+        raise ValueError('泳道数、阶段数与分析分区须对应原材料')
+    widths = [max(ink_width(v, pt+1 if not i else pt, not i or not j)
+                  for i,v in enumerate(col))+12 for j,col in enumerate(zip(*rows))]
+    # Give short task names and headings a legible minimum before weighting long prose.
+    opt['columnWeights'] = [max(72,w)**.75 for w in widths]
+    z = _zones(p,opt,fixed)
+    needed = [max(flow(value,cell[2],pt+1 if not i else pt,not i or not j)[2]
+                  for j,(cell,value) in enumerate(zip(z['headCols'],row)))+8
+              for i,row in enumerate(rows)]
+    gap = _gutter(fixed,'row',8)
+    footer = paragraphs(p['analysis'],p['area'][2],pt-1)[1]+8
+    if pt>14:
+        needed[0] += 12
+        footer += 12
+    body = p['area'][3]-2*gap-needed[0]-footer
+    ensure_fit(sum(needed[1:])+(len(p['lanes'])-1)*_gutter(fixed,'row',10),body,'技术路线泳道')
+    opt.update(rowWeights=[needed[0],body,footer],laneWeights=needed[1:])
+    z = _zones(p,opt,fixed)
+    for height,box in zip(needed+[footer],[z['stageHead'],*(r['row'] for r in z['lanes']),z['footer']]):
+        ensure_fit(height-8,box[3],'技术路线表头、任务或说明')
+    return opt
+
+
+def _literature(p, fixed, pt):
+    parts, w, h = p['analysis'], *p['area'][2:]
+    if not fixed.get('bottom',True):
+        raise ValueError('文献分析需要紧邻证据表')
+    question = flow(p['question'],w,17,True)[2]
+    table = sum(table_heights(p['table'],w,pt,pt-.5))
+    available = h-2*_gutter(fixed,'row',12)
+    # A single analysis spans both columns. Otherwise share width according to wrapping.
+    candidates = [fixed['gapShare']] if 'gapShare' in fixed else [.5,.4,.6,.3,.7]
+    opt, best = None, math.inf
+    for share in candidates:
+        trial = dict(bottom=True,gapShare=share)
+        z = _zones(p,trial,fixed)
+        try:
+            left = paragraphs(parts[:1],w if len(parts)==1 else z['gap'][2],pt)[1]
+            right = paragraphs(parts[1:],z['entry'][2],pt)[1]
+        except ValueError:
+            continue
+        if max(left,right) < best:
+            opt, best = trial,max(left,right)
+    ensure_fit(question+table+best,available,'文献问题、证据表与分析')
+    padding = min(8 if pt==13 else pt*1.8,(available-question-table-best)/2)
+    opt['rowWeights'] = [question+padding, available-question-best-2*padding, best+padding]
+    z = _zones(p,opt,fixed)
+    for key,need in [('question',question),('matrix',table),('gap',best)]:
+        ensure_fit(need,z[key][3],'文献问题、证据表与分析')
+    return opt
+
+
+def _picture_height(item):
+    """Smallest height required by the author's finest annotation, at original aspect."""
+    return 14*item['pixels'][1]/item['detailPx'] if item.get('detailPx') else 0
+
+
+def picture_box(item, box):
+    """Use the same native-size cap and annotation check in planning and placement."""
+    iw,ih = item['pixels']
+    x,y,w,h = box
+    if min(w,h)<=0:
+        raise ValueError('图框面积不足，请调整分区或拆页')
+    if item.get('limited'):
+        box = [x+max(0,w-iw)/2,y+max(0,h-ih)/2,min(iw,w),min(ih,h)]
+    if 'detailPx' in item and item['detailPx']*min(box[2]/iw,box[3]/ih) < 14:
+        raise ValueError('图内关键标注过小，请扩大图框或换原稿 '+item['file'])
+    return box
+
+
+def step_layout(p, index, row, measure_only=False):
+    """Plan and draw the same compact equation group. Keep a note even beside a figure."""
+    item = p['equations'][index]
+    parts = [a for a,j in zip(p['analysis'],p.get('analysisSteps',[])) if j==index+1]
+    image = p['images'][index] if index<len(p['images']) else None
+    table = p.get('table') if index==len(p['equations'])-1 else None
+    x,y,w,h = row['eq']
+    nx,ny,nw,nh = row['note']
+    if not (image or table or item.get('note')):
+        w = nx+nw-x
+    title = max(31,flow(item['title'],w,16,True)[2])
+    meaning = flow(item['meaning'],w,14)[2]
+    analysis = paragraphs(parts,w)[1]
+    number = flow(f'{index+1:02}',row['step'][2],23,True)[2]
+    ensure_fit(number,40,'推导步骤号')
+    # Linear OMML has 6 px horizontal margins. It must fit without clipping or shrinking.
+    formula = re.sub(r'_(?:\{([^{}]+)\}|([a-zA-Z0-9]))',r'\1\2',item['math'])
+    ensure_fit(ink_width(formula,18)+12,w,'原生公式 '+item['title'])
+    text_h = 3+title+meaning+analysis+6
+    note_h = flow(item['note'],nw,14)[2] if item.get('note') else 0
+    pad = note_h+6 if note_h and (image or table) else 0
+    evidence_h = sum(table_heights(table,nw)) if table else _picture_height(image) if image else 0
+    minimum = max(text_h+46,note_h,evidence_h+pad)
+    if measure_only:
+        target = max(minimum,nw/image['aspect']+pad) if image else minimum
+        return minimum,target
+    ensure_fit(minimum,h,'推导步骤 '+item['title'])
+    middle = min(66,h-text_h)
+    y += (h-text_h-middle)/2
+    out = dict(step=[row['step'][0],y,row['step'][2],40],title=[x,y+3,w,title],
+               math=[x,y+3+title,w,middle],meaning=[x,y+3+title+middle,w,meaning],
+               analysis=[x,y+text_h+middle-analysis,w,analysis],parts=parts,
+               note=[nx,ny+nh-note_h,nw,note_h] if pad else row['note'],
+               evidence=[nx,ny,nw,nh-pad])
+    if image:
+        picture_box(image,out['evidence'])
+    return out
+
+
+def _ladder(p, fixed):
+    n = len(p['equations'])
+    order = p.setdefault('analysisSteps',[min(j+1,n) for j in range(len(p['analysis']))])
+    if len(order)!=len(p['analysis']) or any(type(j)!=int or not 1<=j<=n for j in order):
+        raise ValueError('分析段须对应已有推导步骤')
+    if fixed.get('steps',n)!=n:
+        raise ValueError('推导层数与实际方程不符')
+    opt = dict(steps=n,bottom=False)
+    available = p['area'][3]-(n-1)*_gutter(fixed,'row',10)
+    # Try the familiar split first. Wide expressions and dense parameter tables may
+    # each need the extra column width. A reviewed split is never replaced.
+    candidates = [[5,48,47],[5,58,37],[5,40,55],[5,68,27]]
+    if 'rungWeights' in fixed:
+        candidates = [fixed['rungWeights']]
+    for weights in candidates:
+        opt.update(rungWeights=weights)
+        try:
+            z = _zones(p,opt,fixed)
+            minima,targets = zip(*(step_layout(p,i,z[f'rung{i+1}'],True) for i in range(n)))
+            ensure_fit(sum(minima),available,'方程、物理意义与逐步说明')
+            extra = available-sum(minima)
+            desired = sum(targets)-sum(minima)
+            share = min(1,extra/desired) if desired>0 else 0
+            opt['stepWeights'] = [a+(b-a)*share+max(0,extra-desired)/n for a,b in zip(minima,targets)]
+            z = _zones(p,opt,fixed)
+            for i in range(n):
+                step_layout(p,i,z[f'rung{i+1}'])
+            return opt
+        except ValueError as exc:
+            failure = exc
+    raise failure
+
+
+def hero_boxes(p, z, opt):
+    """An unaccompanied portrait can share its full height with the analysis."""
+    main, data = z['hero'], z.get('readout')
+    if 'summary' not in z:
+        share = opt.get('analysisShare')
+        if not share or p.get('table') or p['charts']:
+            raise ValueError('主图缺少分析或定量证据区')
+        main, notes = split_cols(main,[1-share,share],_gutter(opt,'col',18))
+    else:
+        notes = z['summary']
+        if p.get('table') and data is None:
+            data, notes = split_cols(notes,opt.get('bottomWeights',[40,60]),24)
+    return main, data, notes
+
+
+def _hero(p, fixed):
+    item, table = p['images'][0], p.get('table')
+    ratio = item['aspect']
+    w,h = p['area'][2:]
+    rail = (['auxChart'] if p['charts'] else [])+(['readout'] if table and ratio<2.4 else [])
+    opt = dict(bottom=True,rail=rail,heroShare=1)
+    usable = w-_gutter(fixed,'col',18)
+    title = 30+(ink_width(p['figureTitle'],14,True)+3)/.982
+    ideal_w = max(title,(h-34)*ratio)
+    # An explicit horizontal split or reviewed feedback takes precedence.
+    if 'analysisShare' in fixed and (rail or table or fixed.get('bottom') or 'upperShare' in fixed):
+        raise ValueError('图旁分析与上下分区或辅助证据冲突，请明确调整分区')
+    if (not rail and not table and (ideal_w<usable or 'analysisShare' in fixed) and
+            (not any(k in fixed for k in ('upperShare','bottom','heroShare')) or 'analysisShare' in fixed)):
+        side = dict(opt,bottom=False,analysisShare=round(1-ideal_w/usable,6))
+        try:
+            main,_,notes = hero_boxes(p,_zones(p,side,fixed),side | fixed)
+            ensure_fit(flow(p['figureTitle'],main[2]-30,14,True)[2],28,'主图题')
+            ensure_fit(paragraphs(p['analysis'],notes[2],14)[1],notes[3],'图旁分析')
+            picture_box(item,[*main[:3],main[3]-34])
+            return side
+        except ValueError:
+            if 'analysisShare' in fixed:
+                raise
+    if not fixed.get('bottom',True):
+        raise ValueError('主图缺少分析区')
+    height = h-_gutter(fixed,'row',14)
+    if rail:
+        opt['heroShare'] = min(.72,max(title/usable,ratio*(height-34)/usable))
+    z = _zones(p,opt,fixed)
+    main,data,notes = hero_boxes(p,z,opt | fixed)
+    if (p['charts'] and 'auxChart' not in z) or ('readout' in rail and data is None):
+        raise ValueError('主图缺少辅助证据区')
+    ensure_fit(flow(p['figureTitle'],main[2]-30,14,True)[2],28,'主图题')
+    if notes[2]>950 and len(p['analysis'])==2:
+        need = max(paragraphs([part],box[2],14)[1] for part,box in
+                   zip(p['analysis'],split_cols(notes,[1,1],28)))
+    else:
+        need = paragraphs(p['analysis'],notes[2],14)[1]
+    chart_h = chart_height(p['charts'][0],z['auxChart'][2])-34 if p['charts'] else 0
+    table_h = sum(table_heights(table,data[2])) if table else 0
+    if 'readout' not in rail:
+        need,table_h = max(need,table_h),0
+    if len(rail)==2:
+        opt['railWeights'] = [chart_h,table_h]
+    rail_need = chart_h+table_h+(_gutter(fixed,'row',12) if len(rail)==2 else 0)
+    # A reviewed lower table split used the original 32 px heading allowance.
+    reviewed = not rail and 'bottomWeights' in fixed
+    ideal = height*round((main[2]/ratio+32)/h,3) if reviewed else main[2]/ratio+34
+    upper = min(height-need-6,max(ideal,rail_need,34+_picture_height(item)))
+    ensure_fit(35,upper,'主图高度')
+    opt['upperShare'] = round(upper/height,6)
+    z = _zones(p,opt,fixed)
+    main,data,notes = hero_boxes(p,z,opt | fixed)
+    picture_box(item,[*main[:3],main[3]-34])
+    ensure_fit(need,notes[3],'主图分析及读数')
+    if table:
+        ensure_fit(sum(table_heights(table,data[2])),data[3],'主图读数表')
+    if p['charts']:
+        ensure_fit(chart_h,z['auxChart'][3],'辅助曲线、坐标与图例')
+    return opt
+
+
+def detail_boxes(item, box):
+    """Keep an uncertain fragment with its qualification, including at native size."""
+    if not item.get('unknown'):
+        return box,None
+    x,y,w,h = box
+    note = flow(item['unknown'],w,13)[2]
+    ensure_fit(note+6+max(1,_picture_height(item)),h,'局部图与条件缺失说明')
+    image = min(h-note-6,w/item['aspect'],item['pixels'][1] if item.get('limited') else math.inf)
+    y += (h-note-6-image)/2
+    return [x,y,w,image],[x,y+image+6,w,note]
+
+
+def _geometry(p, fixed):
+    imgs,table,charts = p['images'],p.get('table'),p['charts']
+    right = int(bool(table))+int(bool(charts))
+    opt = dict(bottom=False,leftCount=len(imgs),rightCount=right)
+    if any(fixed.get(k)!=opt[k] for k in ('leftCount','rightCount') if k in fixed):
+        raise ValueError('示意图周围的说明与辅助证据数量不符')
+    available = p['area'][2]-_gutter(fixed,'col',16)*(1+bool(right))
+    target = p['area'][3]*imgs[0]['aspect']/available
+    # Start with the entire attainable height. Widen side columns if their contents need it.
+    candidates = [fixed['centerShare']] if 'centerShare' in fixed else [
+        min(target,share) for share in (.8,.7,.6,.5,.4,.3,.2)]
+    for share in ordered(candidates):
+        try:
+            opt['centerShare'] = share
+            z = _zones(p,opt,fixed)
+            picture_box(imgs[0],z['center'])
+            local = p['analysis'][:-1] if 'datum' in z else p['analysis']
+            if 'datum' in z:
+                ensure_fit(paragraphs(p['analysis'][-1:],z['datum'][2],15)[1],z['datum'][3],'几何说明')
+            w,h = z['leftTop'][2],z['center'][3]
+            gap = _gutter(fixed,'row',16)
+            if local:
+                ensure_fit(flow(p['figureTitle'],w-30,14,True)[2],28,'示意图题')
+            need = paragraphs(local,w,14)[1]+34
+            if len(imgs)>1:
+                detail = imgs[1]
+                ensure_fit(flow(detail['caption'],w-30,14,True)[2],28,'局部图题')
+                note = flow(detail['unknown'],w,13)[2]+6 if detail.get('unknown') else 0
+                ideal = min(w/detail['aspect'],detail['pixels'][1] if detail.get('limited') else math.inf)
+                top = max(need,h-gap-34-note-ideal)
+                ensure_fit(top+34+note+max(1,_picture_height(detail)),h-gap,'图旁说明及局部图')
+                if 'leftWeights' not in fixed:
+                    opt['leftWeights'] = [top,h-gap-top]
+            if right:
+                rw = z['rightTop'][2]
+                if table:
+                    ensure_fit(flow(table['title'],rw-30,14,True)[2],28,'参数表题')
+                    th = sum(table_heights(table,rw))+34
+                if charts:
+                    ensure_fit(flow(charts[0]['title'],rw-30,14,True)[2],28,'辅助曲线题')
+                    ch = chart_height(charts[0],rw)
+                if right==2:
+                    ensure_fit(th+ch,h-gap,'示意图旁参数表与曲线')
+                    opt['rightWeights'] = [th,h-gap-th]
+            z = _zones(p,opt,fixed)
+            ensure_fit(need,z['leftTop'][3],'图旁分析')
+            if len(imgs)>1:
+                x,y,w,h = z['leftBot' if local else 'leftTop']
+                picture_box(detail,detail_boxes(detail,[x,y+34,w,h-34])[0])
+            if table:
+                ensure_fit(th,z['rightTop'][3],'示意图旁参数表')
+            if charts:
+                ensure_fit(ch,z['rightBot' if table else 'rightTop'][3],'示意图旁辅助曲线')
+            return opt
+        except ValueError as exc:
+            failure = exc
+    raise failure
+
+
+def adapt(p, area, kind, fixed=None):
     imgs, charts, table = p['images'], p['charts'], p.get('table')
+    fixed = fixed or {}
     if kind in ('temporal-linked', 'condition-matrix'):
         return grid_fit(p, area, kind)
     if kind == 'hero-figure':
-        ratio = imgs[0]['aspect']
-        rail = (['auxChart'] if charts else []) + (['readout'] if table and ratio < 2.4 else [])
-        upper = min(.77, max(.56, (area[2]/ratio+32)/area[3])) if not rail else .73
-        low_w = (area[2]-24)*.6 if table and 'readout' not in rail else area[2]
-        need = paragraphs(p['analysis'],low_w,14)[1]+6
-        if table and 'readout' not in rail:
-            need = max(need,sum(table_heights(table, (area[2]-24)*.4)))
-        upper = min(upper,1-need/(area[3]-14))
-        ensure_fit(118,upper*(area[3]-14),'主图高度')
-        return dict(bottom=True, rail=rail, heroShare=min(.72, max(.42, ratio*.35)) if rail else 1,
-                    upperShare=round(upper, 3))
+        return _hero(p,fixed)
     if kind == 'center-callout':
-        size = (area[3]*.79-30)*imgs[0]['aspect']/area[2]
-        center = round(min(.52, max(.26, size)),3)
-        sides = int(bool(table or charts))+1
-        side_w = (area[2]-16*sides)*(1-center)/sides
-        need = paragraphs(p['analysis'],side_w,14)[1]+36
-        opt = dict(centerShare=center, bottom=False, leftCount=1+int(len(imgs)>1),
-                   rightCount=int(bool(table))+int(bool(charts)))
-        if len(imgs)>1:
-            remain = area[3]-16
-            top = max(need, .50*remain)
-            ensure_fit(top+118,remain,'图旁分析和辅助图')
-            opt['leftWeights'] = [top,remain-top]
-        return opt
+        return _geometry(p,fixed)
     if kind == 'derivation-ladder':
-        n = len(p['equations'])
-        steps = [1.0]*n
-        for i, im in enumerate(imgs):
-            steps[i] = max(.85, min(1.5, area[2]*.46/im['aspect']/(area[3]*.82/n)))
-        if table:
-            steps[-1] = max(1, len(table['rows'])*32/(area[3]*.82/n))
-        order = p.setdefault('analysisSteps',[min(j+1,n) for j in range(len(p['analysis']))])
-        if len(order)!=len(p['analysis']) or any(type(j)!=int or not 1<=j<=n for j in order):
-            raise ValueError('分析段须对应已有推导步骤')
-        for j in range(n):
-            attached = [part for k,part in zip(order,p['analysis']) if k==j+1]
-            extra = paragraphs(attached, area[2]*.455,13)[1]
-            steps[j] = max(steps[j], (extra+148)*n/area[3])
-        return dict(steps=n, rungWeights=[5, 48, 47] if imgs or table else [6, 55, 39],
-                    stepWeights=steps, bottom=False)
+        return _ladder(p,fixed)
     if kind == 'paired-comparison':
         width = (area[2]-18)/2 if table else area[2]
         need = max(paragraphs(p['analysis'],width,14)[1]+8,
@@ -556,12 +842,8 @@ def adapt(p, area, kind):
             return opts
         raise ValueError('基准、残差或统计表空间不足，请调整或分解问题')
     if kind == 'roadmap-swimlane':
-        need = paragraphs(p['analysis'],area[2],14)[1]+8
-        return dict(stages=len(p['stages']), lanes=len(p['lanes']), bottom=True,
-                    rowWeights=[46,area[3]-62-need,need])
-    need = max(paragraphs(p['analysis'][:1],(area[2]-24)/2,14)[1],
-               paragraphs(p['analysis'][1:],(area[2]-24)/2,14)[1])+10
-    return dict(bottom=True,rowWeights=[56,area[3]-80-need,need])
+        return _reading_size(p,fixed,_roadmap,14)
+    return _reading_size(p,fixed,_literature,13)
 
 
 def signature(p):
@@ -584,6 +866,7 @@ def compile_plan(brief, dest, fixes=None):
         if p['id'] in ids:
             raise ValueError('页面标识重复')
         ids.add(p['id'])
+        p.pop('readingPt', None)  # derived from measured content, never a raw override
         p['number'] = n
         kind, reason = choose(p)
         fix = fixes.get(p['id'], {})
@@ -600,25 +883,24 @@ def compile_plan(brief, dest, fixes=None):
             if not p.get('table'):
                 raise ValueError('没有表格，不能指定列宽')
             p['table']['widths'] = fix['widths']
-        expected = adapt(p, p['area'], kind)
-        opts = expected.copy()
-        opts.update(p.get('options', {}))
         if fix:
             if not fix.get('reason'):
                 raise ValueError('记录实际渲染问题与修正依据')
-            opts.update(fix.get('options', {}))
             p['revision'] = fix['reason']
+        fixed = {**p.get('options',{}), **fix.get('options',{})}
         if prior:
             if signature(p) != signature(prior):
                 raise ValueError(f"{p['id']} 同组证据、尺度或比较变量漂移，核实来源及分组")
-            if fix.get('options') and opts != prior['options']:
+            if any(prior['options'].get(k)!=v for k,v in fix.get('options',{}).items()):
                 raise ValueError('同组几何请在首张比较页修正')
-            opts = prior['options'].copy()
+            fixed = prior['options'].copy()
             if p.get('table'):
                 p['table']['widths'] = prior['table']['widths']
             reason = f"沿用第 {prior['number']} 页的图序、尺度与位置，便于直接翻页比较。"
         elif p.get('group'):
             groups[p['group']] = p
+        expected = adapt(p, p['area'], kind, fixed)
+        opts = fixed if prior else expected | fixed
         p['options'] = opts
         if expected.get('bottom') and not opts.get('bottom'):
             raise ValueError('该分区承载实质分析或比较表，撤区前请先重新安放证据')
@@ -642,7 +924,9 @@ def compile_plan(brief, dest, fixes=None):
             p['fit'] = {'imageMinPx':[round(min(s),1) for s in zip(*fits)], 'textRequiredAvailable':budget}
         if kind == 'hero-figure' and 'auxChart' not in zones and p['charts']:
             raise ValueError('已有曲线需要保留辅助区')
-        if kind == 'hero-figure' and 'auxChart' not in zones and 'readout' not in zones:
+        if kind == 'hero-figure' and 'analysisShare' in opts:
+            reason += '主图与分析并排，保留原图比例和完整净高。'
+        elif kind == 'hero-figure' and 'auxChart' not in zones and 'readout' not in zones:
             reason += f"原图宽高比为 {p['images'][0]['aspect']:.2f}，使用通栏，不留空侧栏。"
         if not prior and kind == 'condition-matrix':
             reason = f"按{'、'.join(p['rows'])}分行，按{'、'.join(p['columns'])}分列，同列只改变行因素。"
@@ -669,6 +953,7 @@ def notes(plan):
                     '证据　'+'、'.join(assets), '',
                     '主证据　'+p['primary'], '',
                     '几何　'+json.dumps(p['options'], ensure_ascii=False,default=str),
+                    *(['','正文字号　'+str(p['readingPt'])+' pt'] if 'readingPt' in p else []),
                     *(['','最小帧宽高（1280 × 720 设计坐标）　'+' × '.join(map(str,p['fit']['imageMinPx']))] if p.get('fit') else []),
                     *(['','阶段　'+'、'.join(phase_label(v,p['timeUnit']) for v in p['phases'])] if p.get('phases') else []),
                     *(['','图旁说明　'+'、'.join(k for k,_ in p['chartNotes'])] if p.get('chartNotes') else []),

@@ -7,7 +7,7 @@ from pptx.chart.data import XyChartData
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_MARKER_STYLE, XL_TICK_LABEL_POSITION
 from pptx.enum.shapes import MSO_SHAPE
-from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN, MSO_AUTO_SIZE
 from pptx.oxml.ns import qn
 from pptx.util import Emu, Pt
 from header_profiles_py import (
@@ -223,15 +223,17 @@ def add_table(slide, box, col_weights, rows_data, style='three', font='宋体', 
             else:
                 for side in ('L', 'R', 'T', 'B'):
                     _set_cell_border(cell, side, inner_c if side in ('L', 'R') else (rule_c if i == 0 else inner_c), 0.55 if side in ('L', 'R') else 0.8)
-            p = cell.text_frame.paragraphs[0]
-            p.alignment = ALIGN_MAP[(align_cols[j] if align_cols else ('center' if i == 0 else 'center'))]
-            r = p.add_run()
-            r.text = str(val)
-            is_hi = (i, j) in highlight_cells
-            r.font.size = Pt(head_pt if i == 0 else pt)
-            r.font.bold = (i == 0) or is_hi
-            r.font.color.rgb = rgb(hfg if i == 0 else (acc if is_hi else rfg))
-            _set_ea_font(r, '微软雅黑' if i == 0 else font, latin)
+            # Preserve intentional semantic breaks in editable PowerPoint table cells.
+            for line_no, line in enumerate(str(val).split('\n')):
+                p = cell.text_frame.add_paragraph() if line_no else cell.text_frame.paragraphs[0]
+                p.alignment = ALIGN_MAP[(align_cols[j] if align_cols else ('center' if i == 0 else 'center'))]
+                r = p.add_run()
+                r.text = line
+                is_hi = (i, j) in highlight_cells
+                r.font.size = Pt(head_pt if i == 0 else pt)
+                r.font.bold = (i == 0) or is_hi
+                r.font.color.rgb = rgb(hfg if i == 0 else (acc if is_hi else rfg))
+                _set_ea_font(r, '微软雅黑' if i == 0 else font, latin)
     x, y, w, h_box = box
     hdr_h = h_box * h_weights[0] / tot_h
     if style in ('three', 'clean', 'tinted'):
@@ -323,7 +325,7 @@ def _inject_err_bars(ser_el, plus_vals=None, minus_vals=None, fixed_val=None, co
     etree.SubElement(sf, A + 'srgbClr', val=color_hex.lstrip('#'))
 
 
-def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, legend=True, compact=False, name='原生曲线图'):
+def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, legend=True, compact=False, name='原生曲线图', *, axis_pt=9.5, plot=None):
     """Native editable XY scatter chart with embedded xlsx workbook & optional c:errBars."""
     data = XyChartData()
     for s in series_list:
@@ -344,7 +346,7 @@ def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, le
     if legend:
         ch.legend.position = XL_LEGEND_POSITION.TOP
         ch.legend.include_in_layout = False
-        ch.legend.font.size = Pt(8.5 if compact else 9.5)
+        ch.legend.font.size = Pt(8.5 if compact else axis_pt)
         ch.legend.font.name = '微软雅黑'
         ch.legend.font.color.rgb = rgb('#D2E6F8' if dark else '#223548')
 
@@ -355,7 +357,11 @@ def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, le
     C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
     A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
 
-    if compact:
+    if compact or plot is not None:
+        # Align inner axes across charts, independent of a negative tick or variable title width.
+        x,y,w,h = plot if plot is not None else (.16,.29,.80,.41)
+        if min(x,y,w,h) <= 0 or x+w>1 or y+h>1:
+            raise ValueError('图表内坐标区域超出范围')
         pa = ch.plots[0]._element.getparent()
         lay = pa.find(C + 'layout')
         if lay is None:
@@ -364,9 +370,10 @@ def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, le
         for c in list(lay): lay.remove(c)
         ml = etree.SubElement(lay, C + 'manualLayout')
         etree.SubElement(ml, C + 'layoutTarget', val='inner')
-        for k, v in (('xMode', 'edge'), ('yMode', 'edge'), ('x', '0.16'), ('y', '0.29'), ('w', '0.80'), ('h', '0.41')):
+        for k, v in (('xMode', 'edge'), ('yMode', 'edge'), ('x', str(x)), ('y', str(y)), ('w', str(w)), ('h', str(h))):
             etree.SubElement(ml, C + k, val=v)
-        ch.legend.font.size = Pt(8.5)
+        if compact and legend:
+            ch.legend.font.size = Pt(8.5)
     for elem in (ch._chartSpace, ch.plots[0]._element.getparent()):
         sp = elem.find(C + 'spPr')
         if sp is None: sp = etree.SubElement(elem, C + 'spPr')
@@ -380,7 +387,7 @@ def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, le
         ax.minimum_scale, ax.maximum_scale, ax.major_unit = cfg['min'], cfg['max'], cfg['step']
         ax.tick_label_position = XL_TICK_LABEL_POSITION.LOW
         ax.tick_labels.number_format = cfg.get('fmt', '0')
-        ax.tick_labels.font.size = Pt(9.5); ax.tick_labels.font.name = 'Times New Roman'
+        ax.tick_labels.font.size = Pt(axis_pt); ax.tick_labels.font.name = 'Times New Roman'
         ax.tick_labels.font.color.rgb = rgb(tick_hex)
         ax.format.line.color.rgb = rgb(ax_hex); ax.format.line.width = Pt(0.9)
         ax.has_major_gridlines = cfg.get('grid', False)
@@ -391,7 +398,7 @@ def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, le
             ax.has_title = True
             ax.axis_title.text_frame.text = cfg['label']
             for r in ax.axis_title.text_frame.paragraphs[0].runs:
-                r.font.size = Pt(9.5); r.font.color.rgb = rgb(tick_hex); _set_ea_font(r, '微软雅黑', 'Times New Roman')
+                r.font.size = Pt(axis_pt); r.font.color.rgb = rgb(tick_hex); _set_ea_font(r, '微软雅黑', 'Times New Roman')
 
     for idx, s in enumerate(series_list):
         ser = ch.series[idx]
@@ -411,3 +418,50 @@ def add_xy_chart(slide, box, series_list, x_cfg, y_cfg, title='', dark=False, le
         elif s.get('fixedErr') is not None:
             _inject_err_bars(ser._element, fixed_val=s['fixedErr'], color_hex=s.get('errColor', s['color']), width_pt=0.85)
     return sh
+
+
+# The planner imports keep_units here, so resolve measuring functions at draw time.
+BLUE, INK = '#004EA2', '#142B40'
+
+
+def text(slide, box, s, pt=14, bold=False, color=INK, align='left', **kw):
+    from page_planner import flow, ensure_fit
+    wrapped, pitch, need = flow(s,box[2],pt,bold)
+    ensure_fit(need,box[3],s[:24])
+    tb = add_textbox(slide, box, wrapped, pt=pt, bold=bold, color=color, align=align,
+                       pad=(0,0,0,0), line_spacing=Pt(pitch*.75), name=kw.pop('name', s[:26]), **kw)
+    tf = tb.text_frame
+    tf.auto_size = MSO_AUTO_SIZE.NONE
+    tf.word_wrap = False
+    for para in tf.paragraphs:
+        para.space_before = para.space_after = Pt(0)
+
+
+def heading(slide, box, num, s, ruled=True):
+    x, y, w, ht = box
+    text(slide, [x,y,29,28], f'{num:02}', 14, True, BLUE, font='Bahnschrift')
+    text(slide, [x+30,y,w-30,28], s, 14, True, BLUE)
+    if ruled:
+        add_rule(slide,x,y+30,x+w,y+30,.65,'#9BB5D1',name='分区标题细线')
+    return [x, y+34, w, ht-34]
+
+
+def explain(slide, box, parts, pt=None, columns=False):
+    from compositions_py import split_cols
+    from page_planner import paragraphs, PARA_GAP, BODY_PT, ensure_fit
+    if pt is None:
+        pt = BODY_PT
+    if not parts:
+        return
+    if columns:
+        for section, pair in zip(split_cols(box, [1]*len(parts), 28), parts):
+            explain(slide, section, [pair], pt)
+        return
+    heights, needed = paragraphs(parts, box[2], pt)
+    ensure_fit(needed,box[3],f'分析区 {parts[0][0]}')
+    gap = PARA_GAP+min(12,max(0,box[3]-needed)/max(1,len(parts)-1))
+    spare = max(0,box[3]-sum(heights)-gap*(len(parts)-1))
+    y = box[1]+spare*.45
+    for ht, (a,b) in zip(heights,parts):
+        text(slide, [box[0],y,box[2],ht], a+'　'+b, pt, highlights=[(a,BLUE,True)])
+        y += ht+gap

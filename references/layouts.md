@@ -4,6 +4,8 @@
 
 先按[设计依据](design.md)查看白底确认图和[自制时序页实渲](gallery/approved-white.png)。先确定哪些证据必须同时看到、哪项需要最大读数空间，再按[白底空间构图选择](directions.md)决定分区比例与阅读路径。所有正文页统一纯白背景 `#FFFFFF` 与纯白底细线表，同组比较保留变量名、工况、单位、颜色含义和真实对应关系。
 
+选好骨架后以[实渲单页](directions.md#九类实渲单页)复核。先留足图例、公式、完整分析与限定的空间，余量按真实图形比例分配。表格把宽度给内容长的列，短标题行与多行解释行分别测量。引线就近终止于原图标号，保留与坐标、色标之间的净距。实渲后做[稀疏页回修](design.md#稀疏页回修)。
+
 ## 九类可调用正文空间构图骨架
 
 JS 端 `composeBody(kind, bodyArea)`（[compositions.mjs](../scripts/compositions.mjs)）与 Python 端 `compose_body(kind, body_area)`（[compositions_py.py](../scripts/compositions_py.py)）将以下九类空间骨架实现为独立于页眉和配色的分区几何函数：

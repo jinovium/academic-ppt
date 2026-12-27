@@ -55,13 +55,23 @@ def check_docs():
         'build_calibration_deck.py', 'calibration_slides_a.py', 'calibration_slides_b.py',
         'calibration_assets.py', 'calibration_ppt_helpers.py', 'build_gallery_sheets.py',
         'preview.ps1', 'rehearse.py', 'academic_deck.py', 'page_planner.py',
-        'test_adaptive_compositions.mjs', 'test_adaptive_output.py', 'test_page_planner.py',
+        'test_adaptive_compositions.mjs', 'test_adaptive_output.py', 'test_page_planner.py', 'test_calibration_reflow.py',
         'pressure_materials.py',
     ]:
         check((ROOT / 'scripts' / name).is_file(), f'缺少 {name}')
     for img in [*(f'0{n}' for n in range(1, 6)), 'preview', 'white-compositions', 'same-content-compositions', 'header-comparison', 'calibration-overview', 'adaptive', 'approved-white']:
         with (ROOT / 'references/gallery' / (img + '.png')).open('rb') as file:
             check(file.read(8) == b'\x89PNG\r\n\x1a\n', f'图片格式异常 {img}')
+    gallery = ROOT / 'references/gallery'
+    for n in range(2, 11):
+        page = gallery / 'pages' / f'p{n:03}.png'
+        with page.open('rb') as f:
+            header = f.read(24)
+        check(header.startswith(b'\x89PNG\r\n\x1a\n') and
+              header[16:24] == (1920).to_bytes(4, 'big') + (1080).to_bytes(4, 'big'),
+              f'构图库单页须使用 1920 × 1080 原尺寸导出图 {page.name}')
+    check((gallery / 'white-compositions.png').read_bytes() ==
+          (gallery / 'calibration-overview.png').read_bytes(), '两处构图总览不同步')
     print('技能入口、脚本、本地链接及参考图检查通过')
 
 

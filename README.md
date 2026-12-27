@@ -125,25 +125,25 @@ python -m pip install "python-pptx>=1.0.2" "Pillow>=10"
 
 ![自制解析样稿的第 2 至 7 页，依次展示几何、公式、时序、两页工况比较和机理](references/gallery/adaptive.png)
 
-<details>
-<summary><strong>展开九类构图和同源证据的两种排法</strong></summary>
+### 九类构图的完整单页
 
-| 讲述任务 | 可用构图 |
-| --- | --- |
-| 让听众看清主现象、几何位置或测点 | 主图统领、中心示意展开 |
-| 跟踪时间、工况或方案之间的差异 | 时序联动、多工况矩阵、双方案逐项对照 |
-| 解释方程、参数、误差和验证 | 公式推导阶梯、验证纵向对齐 |
-| 梳理文献及后续任务 | 文献证据矩阵、技术路线泳道 |
+下面是另一份 **11 页构图校准稿**，含哈工程原生首尾。点击页码可打开 PowerPoint 导出的 1920 × 1080 原图。普通制稿只需说明材料和目标，页码供看图时定位。
 
-![同一组材料分别按工况和时间排列](references/gallery/same-content-compositions.png)
+| 需要讲清什么 | 打开单页 | 看图时可以核对 |
+| --- | --- | --- |
+| 两种压力分布为何有相近的合力 | [P04 机理分析](references/gallery/pages/p004.png) | 先找零压差线，再看剖面交点和带内积分占比 |
+| 怎样从峰线位置算到整板合力 | [P06 公式推导](references/gallery/pages/p006.png) | 三步公式分别对应几何、参数和求积范围 |
+| 谁给下一步提供什么 | [P10 技术路线](references/gallery/pages/p010.png) | 沿任务行读到交付判据，沿箭头查跨行输入 |
+| 哪些证据仍不足以支持比较 | [P08 文献矩阵](references/gallery/pages/p008.png) | 每类方法和证据缺口在同一行。此页仅示范分类结构 |
+| 图上的说明指向何处 | [P07 测点定位](references/gallery/pages/p007.png) | 核对编号、测点与时刻 |
+| 同一组数据能怎样读 | [P02 工况](references/gallery/pages/p002.png) · [P03 时序](references/gallery/pages/p003.png) | [并排看两页](references/gallery/same-content-compositions.png)，核查曲线、误差棒和表格 |
+| 方案差多少，误差在哪里 | [P05 方案对照](references/gallery/pages/p005.png) · [P09 残差验证](references/gallery/pages/p009.png) | 分别看横向对齐的比较项与纵向对齐的残差 |
 
-![九类白底构图与学校首尾页](references/gallery/white-compositions.png)
+![九类白底构图与学校首尾页的 PowerPoint 实渲总览](references/gallery/white-compositions.png)
 
-这些图用于理解结构。实际制稿按材料选择和调整，缺少辅助图、第二条曲线或表格时撤去对应区域。详见[选型依据](references/layouts.md)与[构图说明](references/directions.md)。
+[原尺寸总览](references/gallery/white-compositions.png) · [构图选择](references/layouts.md) · [单页读图说明](references/directions.md#九类实渲单页) · [复现这份 11 页稿](references/production.md#复现九类构图库)
 
-</details>
-
-**想先打开一个 PPTX 看看？** 仓库另有[开题答辩示例](assets/开题答辩示例.pptx)、[会议短讲示例](assets/会议短讲示例.pptx)和[带备份页的答辩示例](assets/液面峰值的采样误差.pptx)。这些早期示例供参考讲述结构。上图的白底八页稿按下一节生成。
+**想先打开一个 PPTX 看看？** 仓库另有[开题答辩示例](assets/开题答辩示例.pptx)、[会议短讲示例](assets/会议短讲示例.pptx)和[带备份页的答辩示例](assets/液面峰值的采样误差.pptx)。这些早期示例供参考讲述结构。前面的八页压力示例按下一节生成。
 
 ## 复现示例
 

@@ -26,8 +26,34 @@ def _load_font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
+def build_pairs(before: Path, after: Path, dest: Path, pages):
+    """Stack original full slides at 1:1, labelling only the margins outside them."""
+    dest.mkdir(parents=True,exist_ok=True)
+    for n in pages:
+        filename = f'p{n:03}.png'
+        with Image.open(before/filename) as old, Image.open(after/filename) as new:
+            if old.size != new.size:
+                raise ValueError(f'P{n:02} 两次导出尺寸不一致，不能作等尺寸对照')
+            w,h = old.size
+            band = max(36, w//32)
+            pair = Image.new('RGB',(w,2*(h+band)),'white')
+            draw = ImageDraw.Draw(pair)
+            for i, (label, image) in enumerate([('回修前',old),('回修后',new)]):
+                y = i*(h+band)
+                draw.rectangle((0,y,w,y+band-1),fill='#EBF0F6')
+                draw.text((w//48,y+band//2),f'P{n:02}    {label}     /     {w} × {h}',
+                          font=_load_font(band//2,True),fill='#123E6E',anchor='lm')
+                pair.paste(image.convert('RGB'),(0,y+band))
+            pair.save(dest/f'P{n:02}.png')
+
+
 def build_sheets(render_dir: Path, gallery_dir: Path):
     gallery_dir.mkdir(parents=True, exist_ok=True)
+    pages = gallery_dir/'pages'
+    pages.mkdir(exist_ok=True)
+    for filename,_ in BODY_LABELS:
+        if (render_dir/filename).resolve() != (pages/filename).resolve():
+            shutil.copyfile(render_dir/filename,pages/filename)
     f_head = _load_font(28, True)
     f_sub = _load_font(18, False)
     f_lbl = _load_font(18, True)
@@ -59,7 +85,7 @@ def build_sheets(render_dir: Path, gallery_dir: Path):
     ov = Image.new('RGB', (ov_w, ov_h), (255, 255, 255))
     do = ImageDraw.Draw(ov)
     do.text((pad, 22), '统一纯白底（#FFFFFF）与固定学校页眉下的 9 类正文空间构图库（附原生首尾页）', fill=(18, 36, 54), font=f_head)
-    do.text((pad, 62), '忽略颜色与页眉后仍可清晰分辨九种主体分区、主次尺度、跨栏衔接与阅读次序（全部正文页标注“排版示例，非科研结果”）',
+    do.text((pad, 62), 'P02–P03 共用一组数据。P04 对照场图与剖面，P06 关联公式和几何，P08 逐行检查证据缺口，P10 标明跨任务输入。',
             fill=(72, 92, 112), font=f_sub)
     for idx, (fname, label) in enumerate(BODY_LABELS):
         r, c = divmod(idx, 3)
@@ -101,5 +127,11 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--renders', type=Path, required=True)
     ap.add_argument('--gallery', type=Path, required=True)
+    ap.add_argument('--before',type=Path,help='同一软件、同一尺寸导出的回修前 PNG 目录')
+    ap.add_argument('--pairs',type=Path,help='可选，完整单页对照的独立输出目录')
     a = ap.parse_args()
+    if bool(a.before) != bool(a.pairs):
+        ap.error('--before 和 --pairs 需同时提供')
+    if a.before:
+        build_pairs(a.before,a.renders,a.pairs,[4,6,10,8,7])
     build_sheets(a.renders, a.gallery)
